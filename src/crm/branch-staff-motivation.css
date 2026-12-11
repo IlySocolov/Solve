@@ -1,0 +1,40 @@
+.crm-branch-motivation {
+  --tc-ink: var(--ink);
+  --tc-dim: var(--muted);
+  --tc-line: var(--line);
+  --tc-line-strong: var(--line-2);
+  --tc-accent-deep: var(--accent-2);
+  --tc-accent-soft: var(--accent-soft);
+  --tc-input: var(--input-bg);
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.crm-branch-motivation :is(.crm-branch-motivation-person, .crm-branch-motivation-detail) { display: grid; min-inline-size: 0; gap: 8px; overflow-wrap: anywhere; }
+.crm-branch-motivation .crm-branch-motivation-detail { gap: 14px; border-top: 1px solid var(--line); padding-block-start: 16px; }
+.crm-branch-motivation .tc-select-field { inline-size: min(100%, 30rem); }
+.crm-branch-motivation .tc-muted { color: var(--muted); }
+.crm-branch-motivation :is(h3, p) { margin: 0; }
+.crm-branch-motivation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crm-branch-motivation .tc-motivation-editor { max-inline-size: 42rem; }
+.crm-branch-motivation .tc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--glass);
+  font-weight: 650;
+  cursor: pointer;
+}
+.crm-branch-motivation .tc-button:disabled { opacity: .6; cursor: default; }
+.crm-branch-motivation .tc-button.primary { background: var(--solve-primary); color: #fff; border-color: var(--solve-primary); }
+.crm-branch-motivation .tc-error { color: var(--red); background: var(--red-bg); padding: 10px 12px; border-radius: 9px; }
+@media (max-width: 600px) {
+  .crm-branch-motivation :is(.crm-panel-heading, .crm-branch-motivation-actions) { flex-wrap: wrap; }
+  .crm-branch-motivation input:not(.tc-select-native) { font-size: 16px; }
+}

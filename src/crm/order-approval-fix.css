@@ -1,0 +1,43 @@
+.crm-order-approval-fix-message {
+  margin: 0 0 14px;
+  line-height: 1.4;
+  color: var(--red);
+}
+
+.crm-order-approval-fix-items {
+  display: grid;
+  gap: 12px;
+}
+
+.crm-order-approval-fix-item {
+  display: grid;
+  min-inline-size: 0;
+  gap: 9px;
+  margin: 0;
+  padding: 3px 0 4px 11px;
+  border: 0;
+  border-inline-start: 2px solid var(--line-2);
+}
+
+.crm-order-approval-fix-item[data-incomplete] { border-inline-start-color: var(--red); }
+
+.crm-order-approval-fix-item legend {
+  max-inline-size: 100%;
+  padding: 0 5px 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.crm-order-approval-fix-item legend small {
+  display: block;
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.crm-order-approval-fix-item[data-incomplete] legend { color: var(--red); }
+
+.crm-order-approval-fix-item :is(input, select)[aria-invalid='true'] { border-color: var(--red); }
+
+.crm-order-approval-fix-item :is(input, select)[aria-invalid='true']:focus-visible {
+  outline-color: var(--red);
+}

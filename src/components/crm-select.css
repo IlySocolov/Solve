@@ -1,0 +1,30 @@
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select > .crm-select-value {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .crm-select-value > selectedcontent {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .crm-app[data-enterprise='service'] select option:not(:checked, :disabled):is(:hover, :focus-visible) {
+    background: var(--glass-hover);
+  }
+  .crm-app[data-enterprise='service'] select option:not(:disabled):focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--crm-focus-ring);
+  }
+}

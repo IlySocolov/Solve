@@ -1,0 +1,68 @@
+.tc-page.photo-assignments {
+  --order-accent: var(--accent);
+  --order-control: var(--input-bg);
+  --order-muted: var(--muted);
+  --order-line: var(--line);
+  --order-text: var(--ink);
+  height: auto;
+  font-family: 'Jura', 'Segoe UI', system-ui, sans-serif;
+}
+
+.tc-page.photo-assignments ::selection { background: var(--accent-soft); }
+.tc-page.photo-assignments :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.photo-assignments-header,
+.photo-assignments-main {
+  width: min(100%, 850px);
+  padding: 16px clamp(12px, 4vw, 30px);
+  margin-inline: auto;
+}
+
+.photo-assignments-header,
+.photo-assignments-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.photo-assignments-header { justify-content: space-between; }
+.photo-assignments-header > img { width: clamp(74px, 22vw, 128px); height: auto; }
+.photo-assignments-actions { justify-content: end; flex-wrap: wrap; min-width: 0; }
+.photo-assignments-actions a { max-width: min(45vw, 240px); overflow-wrap: anywhere; }
+.photo-assignments-actions .crm-notification-trigger { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
+.photo-assignments-main { display: grid; gap: 17px; align-content: start; padding-block-end: 35px; }
+.photo-assignments-title h1 { font-size: clamp(28px, 8vw, 44px); }
+.photo-assignments-title p,
+.photo-assignments-main > p { color: var(--tc-dim); }
+.photo-assignments-list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+
+.photo-assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(44%, 8.5rem) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--tc-line);
+  border-radius: 12px;
+  text-align: left;
+  color: var(--tc-ink);
+  background: var(--glass-strong);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.photo-assignment-main,
+.photo-assignment-status { display: grid; gap: 3px; }
+.photo-assignment-main span,
+.photo-assignment-status small { color: var(--tc-dim); }
+.photo-assignment-status { text-align: start; font-size: .84em; }
+
+.photo-assignments :is(.photo-assignment, .tc-button, .btn.ghost):hover { border-color: var(--accent); background: var(--accent-soft); }
+.photo-assignments :is(.tc-button, .btn.ghost) { color: var(--ink); background: var(--glass-strong); border-color: var(--line); min-height: 44px; }
+.photo-assignment-panel { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.photo-assignment-panel .crm-order-photos { width: 100%; margin-block-start: 12px; }
+.photo-assignments-notice,
+.photo-assignments-error { padding: 12px; border: 1px solid var(--tc-line); border-radius: 11px; }
+.photo-assignments-error [role='alert'] { color: var(--red); }
+.photo-assignments-error .tc-button { margin-top: 6px; }

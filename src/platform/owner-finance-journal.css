@@ -1,0 +1,11 @@
+.tc-finance-detail .tc-finance-detail-filters { grid-template-columns: repeat(2, minmax(0, 164px)) minmax(0, 1fr); }
+.tc-finance-detail .tc-expense-totals { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+
+@media (max-width: 900px) {
+  .tc-finance-detail td[data-empty] { display: none; }
+}
+
+@media (max-width: 640px) {
+  .tc-finance-detail .tc-finance-detail-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tc-finance-detail-filters > .tc-select-field { grid-column: 1 / -1; }
+}

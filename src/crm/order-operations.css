@@ -1,0 +1,22 @@
+.crm-order-operations { display: grid; gap: 15px; align-content: start; }
+.crm-order-operations > .btn { justify-self: start; }
+.crm-order-operations .crm-order-payment-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px 22px; }
+.crm-order-operations .crm-order-payment-summary > .crm-order-payment-total { position: relative; flex-direction: row; align-items: center; gap: 8px; }
+.crm-order-payment-total > div:first-child { display: grid; gap: 3px; }
+.crm-order-payment-total .crm-order-actions-menu-payment-summary { position: static; }
+.crm-order-payment-total .crm-order-actions-menu-payment-summary .crm-order-actions-options { inset-block: calc(100% + 7px) auto; }
+.crm-operation-form { display: grid; gap: 12px; max-width: 530px; padding: 17px; }
+.crm-operation-form h3 { margin: 0; font-size: 17px; }
+.crm-operation-form label, .crm-approval-share label { display: grid; gap: 5px; }
+.crm-operation-form :is(input, textarea), .crm-approval-share input { width: 100%; min-width: 0; padding: 9px 10px; color: var(--ink); background: var(--glass-2); border: 1px solid var(--line); border-radius: 9px; font: inherit; }
+.crm-operation-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.crm-order-payment-choice { justify-content: space-between; flex-wrap: wrap; text-align: start; }
+.crm-order-operations .crm-order-payments > li { align-items: center; }
+.crm-order-payment-voided strong { color: var(--order-muted); }
+.crm-operation-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.crm-operation-history li { display: grid; gap: 5px; padding: 12px; }
+.crm-operation-history header { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.crm-operation-history small, .crm-operation-history p { color: var(--muted); margin: 0; }
+.crm-approval-share { display: grid; gap: 10px; }
+.crm-approval-share > p { margin: 0; }
+.crm-approval-share label button { justify-self: start; }

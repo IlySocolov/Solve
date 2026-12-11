@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151616">
+  <meta name="description" content="Руководство по приложению Solve для детейлинг-центров.">
+  <link rel="icon" href="/brand/solve-icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/jura-variable.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./wiki.css">
+  <link rel="stylesheet" href="./detailing.css">
+  <script type="module" src="./detailing.js"></script>
+  <title>Solve Wiki</title>
+</head>
+<body class="detailing-guide">
+  <a class="skip" href="#content" data-copy="skip">К содержанию</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="guide-brand-group">
+        <a class="brand" href="./index.html" data-wiki-home aria-label="Solve Wiki">
+          <img id="guide-logo" src="/brand/solve-logo-dark.svg" alt="Solve" width="374" height="100">
+          <span lang="en">Wiki</span>
+        </a>
+        <details class="guide-workspace" id="workspace-switcher">
+          <summary><span id="current-workspace">Детейлинг</span></summary>
+          <nav data-label="workspace" class="guide-workspace-options">
+            <a data-workspace="detailing" href="./detailing.html">Детейлинг</a>
+            <a data-workspace="service" href="./detailing.html?guide=service">Автосервис</a>
+            <a data-workspace="wash" href="./detailing.html?guide=wash">Автомойка</a>
+          </nav>
+        </details>
+      </div>
+      <div class="top-actions">
+        <button class="search-launch guide-search-launch" id="open-search" type="button" data-label="search" aria-keyshortcuts="Control+k Meta+k">
+          <span class="search-icon" aria-hidden="true"></span><span data-copy="searchButton">Поиск</span>
+        </button>
+        <div class="guide-switch" role="group" data-label="theme">
+          <button type="button" data-theme-option="light" data-label="light" aria-pressed="false"><span class="guide-theme-sun" aria-hidden="true"></span></button>
+          <button type="button" data-theme-option="dark" data-label="dark" aria-pressed="true"><span class="guide-theme-moon" aria-hidden="true"></span></button>
+        </div>
+        <nav class="guide-switch guide-locales" data-label="language">
+          <a data-language="ru" href="?lang=ru" lang="ru" hreflang="ru" aria-label="Русский" aria-current="true">RU</a>
+          <a data-language="en" href="?lang=en" lang="en" hreflang="en" aria-label="English">EN</a>
+        </nav>
+        <button class="menu-button guide-menu-button" id="menu-button" type="button" aria-controls="sidebar" aria-expanded="false" data-label="sections"><span aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"><nav id="article-nav" data-label="sections"></nav></aside>
+    <main class="content" id="content" tabindex="-1">
+      <noscript><h1 lang="en">Solve Wiki</h1><p>Для чтения руководства включите JavaScript в браузере.</p></noscript>
+    </main>
+    <aside class="rail" id="page-rail" data-label="contents"></aside>
+  </div>
+  <footer class="footer"><div><a href="./index.html" data-copy="allGuides" data-wiki-home>Все руководства Solve</a></div></footer>
+  <dialog class="search-dialog guide-search-dialog" id="search-dialog" aria-labelledby="search-title">
+    <div class="search-head">
+      <h2 id="search-title" data-copy="searchButton">Поиск</h2>
+      <button type="button" class="guide-clear" id="close-search" data-label="close"><span aria-hidden="true"></span></button>
+    </div>
+    <div class="guide-search-field">
+      <label class="sr-only" for="wiki-search" data-copy="searchLabel">Статья, раздел или операция</label>
+      <input id="wiki-search" type="search" autocomplete="off">
+      <button type="button" class="guide-clear" id="clear-search" data-label="clearSearch" hidden><span aria-hidden="true"></span></button>
+    </div>
+    <p id="search-status" class="search-status" role="status"></p>
+    <ul class="search-results" id="search-results"></ul>
+  </dialog>
+  <dialog class="guide-photo-dialog" id="photo-dialog" aria-labelledby="photo-caption">
+    <div class="guide-photo-toolbar">
+      <p id="photo-caption"></p>
+      <div>
+        <button type="button" class="button button-quiet" id="photo-size" aria-pressed="false" data-copy="actualSize">Фактический размер</button>
+        <form method="dialog"><button type="submit" class="button button-quiet" data-copy="close" autofocus>Закрыть</button></form>
+      </div>
+    </div>
+    <div class="guide-photo-stage" id="photo-stage"><img id="photo-image" alt=""></div>
+  </dialog>
+</body>
+</html>

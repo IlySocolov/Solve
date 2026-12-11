@@ -1,0 +1,54 @@
+.crm-inventory-count-dialog { width: min(880px, calc(100% - 24px)); }
+.crm-count-help { margin: 0; color: var(--muted); }
+
+.crm-count-products {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-count-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(205px, 1.15fr) minmax(92px, .7fr);
+  align-items: start;
+  gap: 9px 16px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.crm-count-product-name { display: grid; align-self: center; gap: 3px; overflow-wrap: anywhere; }
+.crm-count-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.crm-count-amounts div { min-width: 0; }
+.crm-count-amounts dt { color: var(--muted); font-size: .82em; }
+.crm-count-amounts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.crm-count-unit-cost { grid-column: 2 / -1; }
+.crm-count-product .crm-count-line-error { grid-column: 1 / -1; color: var(--danger, var(--accent-2)); }
+.crm-count-actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  align-items: center;
+  padding-block: 9px;
+  border-top: 1px solid var(--line);
+  background: var(--glass-strong);
+}
+.crm-count-actions > span { margin-inline-end: auto; color: var(--muted); }
+.crm-count-actions > :is(.crm-count-action-error, .crm-count-success) { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.crm-count-action-error { color: var(--danger, var(--accent-2)); }
+
+@media (max-width: 700px) {
+  .crm-count-product { grid-template-columns: minmax(0, 1fr) minmax(90px, .5fr); }
+  .crm-count-product-name { grid-column: 1 / -1; }
+  .crm-count-unit-cost { grid-column: 1 / -1; }
+}
+
+@media (max-width: 440px) {
+  .crm-count-product { grid-template-columns: minmax(0, 1fr); }
+  .crm-count-actions > span { flex-basis: 100%; }
+}

@@ -1,0 +1,231 @@
+.crm-main[data-view='settings-messengers'] > .crm-messenger-settings:not(.has-connections) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.crm-messenger-settings-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.crm-messenger-connected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-messenger-connected > li { min-width: 0; max-width: 100%; }
+
+.crm-messenger-account.btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: min(240px, 100%);
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: start;
+  white-space: normal;
+}
+
+.crm-messenger-account img { object-fit: contain; }
+.crm-messenger-account-name { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.crm-messenger-account-name small { color: var(--muted); }
+
+.crm-messenger-add.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+
+.crm-messenger-dialog {
+  --messenger-dialog-height: calc(100dvh - 32px);
+  --messenger-dialog-gap: clamp(12px, 3vw, 16px);
+  position: fixed;
+  inset: 0;
+  width: min(660px, calc(100% - 24px));
+  height: fit-content;
+  max-height: var(--messenger-dialog-height);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg, 16px);
+  background: var(--glass-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font: inherit;
+}
+
+.crm-messenger-dialog::backdrop {
+  background: var(--crm-modal-scrim, rgb(15 14 13 / 65%));
+  backdrop-filter: blur(4px);
+}
+
+.crm-messenger-dialog-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  max-height: calc(var(--messenger-dialog-height) - 2px);
+}
+
+.crm-messenger-dialog-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--messenger-dialog-gap);
+  padding: var(--messenger-dialog-gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.crm-messenger-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(18px, 3.5vw, 23px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.crm-messenger-dialog-title img {
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.crm-messenger-dialog .crm-messenger-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.crm-messenger-dialog-body {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--messenger-dialog-gap);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.crm-messenger-providers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.crm-messenger-dialog .crm-messenger-provider.btn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 94px;
+  min-width: 0;
+  padding: 10px 7px;
+  border-radius: 12px;
+  font-weight: 750;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.crm-messenger-provider img { object-fit: contain; }
+
+.crm-messenger-guide {
+  display: grid;
+  gap: var(--messenger-dialog-gap);
+  min-width: 0;
+}
+
+.crm-messenger-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.crm-messenger-settings > .crm-messenger-notice { margin-bottom: 12px; }
+
+.crm-messenger-account-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--messenger-dialog-gap);
+  min-width: 0;
+  padding: var(--messenger-dialog-gap);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.crm-messenger-account-panel p { margin: 0; overflow-wrap: anywhere; }
+.crm-messenger-account-status,
+.crm-messenger-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.crm-messenger-account-status strong { min-width: 0; overflow-wrap: anywhere; }
+.crm-messenger-account-actions[data-manage] { flex-wrap: nowrap; align-items: stretch; }
+.crm-messenger-account-actions > button { min-width: 0; max-width: 100%; white-space: normal; }
+.crm-messenger-max-error { color: var(--red); }
+.crm-messenger-max-expiry { color: var(--muted); font-variant-numeric: tabular-nums; }
+.crm-messenger-account-confirm { display: grid; gap: var(--messenger-dialog-gap); }
+.crm-messenger-max-qr {
+  display: block;
+  width: min(224px, 100%);
+  height: auto;
+  justify-self: center;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.crm-messenger-guide ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 1.4em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.crm-messenger-guide ol li { padding-inline-start: 4px; }
+.crm-messenger-docs { display: flex; flex-wrap: wrap; gap: 8px; }
+.crm-messenger-docs > a { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.crm-messenger-docs > a svg { flex: 0 0 auto; }
+.crm-messenger-guide-back { justify-self: start; }
+
+@media (max-width: 600px) {
+  .crm-messenger-providers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-height: 350px) {
+  .crm-main[data-view='settings-messengers'] > .crm-messenger-settings:not(.has-connections) {
+    position: static;
+    display: grid;
+    justify-items: center;
+    translate: none;
+  }
+}

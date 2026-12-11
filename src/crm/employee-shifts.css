@@ -1,0 +1,172 @@
+.crm-employee-shifts-toolbar,
+.crm-employee-week-picker,
+.crm-employee-shifts-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.crm-employee-shifts-toolbar { margin-bottom: 14px; }
+.crm-employee-shifts { container: employee-shifts / inline-size; }
+.crm-employee-week-picker strong { min-width: 138px; text-align: center; }
+.crm-employee-week-picker button { padding-inline: 12px; }
+.crm-employee-shifts-zone { color: var(--muted); margin-left: auto; font-size: 14px; }
+.crm-employee-shifts-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--service-table, var(--glass-strong));
+}
+
+.crm-employee-shifts-table {
+  width: 100%;
+  min-width: 780px;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.crm-employee-shifts-table :is(th, td) { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.crm-employee-shifts-table :is(th, td):last-child { border-right: 0; }
+.crm-employee-shifts-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
+
+.crm-employee-shifts-table th {
+  padding: 10px 8px;
+  color: var(--muted);
+  text-align: center;
+  background: var(--soft-2);
+}
+
+.crm-employee-shifts-table th:first-child { width: clamp(136px, 15vw, 205px); text-align: left; padding-inline: 13px; }
+.crm-employee-shifts-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--glass-strong); }
+.crm-employee-shifts-table tbody th { position: sticky; left: 0; z-index: 1; color: var(--ink); background: var(--glass-strong); overflow-wrap: anywhere; }
+.crm-employee-shifts-table th span { color: var(--ink); display: block; }
+.crm-employee-shifts-table th[data-today='true'] { background: var(--accent-soft); }
+.crm-employee-shifts-table th[data-today='true'] span { color: var(--accent-2); }
+.crm-employee-shifts-table td { padding: 4px; vertical-align: top; }
+
+.crm-employee-day-picker { display: none; }
+
+@container employee-shifts (max-width: 782px) {
+  .crm-employee-day-picker {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-block-end: 10px;
+  }
+
+  .crm-employee-day-picker button {
+    display: grid;
+    place-content: center;
+    min-block-size: 44px;
+    min-inline-size: 0;
+    padding: 3px 0;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    background: var(--soft);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .crm-employee-day-picker button span { font-size: 12px; }
+  .crm-employee-day-picker button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-2);
+  }
+
+  .crm-employee-shifts-table { min-width: 0; }
+  .crm-employee-shifts-table [data-selected-day='false'] { display: none; }
+  .crm-employee-shifts-table th:first-child { position: static; width: 40%; padding-inline: 9px; }
+  .crm-employee-shifts-table .crm-employee-shift small { white-space: normal; overflow-wrap: anywhere; }
+  .crm-employee-shifts-table :is(button.crm-employee-shift, .crm-employee-shift-add) { min-height: 44px; }
+}
+
+@container employee-shifts (max-width: 390px) {
+  .crm-employee-week-picker { flex: 1 1 100%; justify-content: space-between; gap: 4px; }
+  .crm-employee-week-picker strong { min-width: 0; overflow-wrap: anywhere; }
+  .crm-employee-shifts-zone { margin-left: 0; }
+}
+
+.crm-employee-shift,
+.crm-employee-shift-add {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.crm-employee-shift {
+  margin-bottom: 3px;
+  padding: 5px;
+  color: var(--accent-2);
+  background: var(--accent-soft);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-employee-shift small { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-employee-shift:hover, .crm-employee-shift:focus-visible { border-color: var(--accent); }
+.crm-employee-shift-add { min-height: 34px; place-items: center; color: var(--muted); }
+.crm-employee-shift-add:hover, .crm-employee-shift-add:focus-visible { border-color: var(--line-2); background: var(--soft); color: var(--accent); }
+
+.crm-employee-shift-dialog { width: min(520px, calc(100% - 24px)); }
+.crm-employee-shift-form { margin-bottom: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crm-employee-shift-field { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 14px; }
+.crm-employee-shift-form > label { grid-column: 1 / -1; }
+.crm-employee-shift-field .crm-select select { width: 100%; }
+.crm-employee-shift-field .crm-date-trigger { padding-inline: 8px; font-size: 15px; }
+.crm-employee-shift-remove { color: var(--red); }
+
+.crm-employee-shift-period-days {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.crm-employee-shift-period-days button {
+  display: grid;
+  place-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-employee-shift-period-days button span { font-size: 12px; }
+.crm-employee-shift-period-days button:disabled { opacity: .46; }
+.crm-employee-shift-period-days button[data-in-period] { background: var(--accent-soft); }
+.crm-employee-shift-period-days button:is(:hover:not(:disabled), :focus-visible, [aria-pressed='true']) {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+.crm-employee-shift-hours {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.crm-employee-shift-hours strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 450px) {
+  .crm-topbar:has(.crm-workspace-mode) .crm-nav .nav-tab { font-size: clamp(9px, 2.55vw, 11px); }
+  .crm-employee-shift-form { grid-template-columns: minmax(0, 1fr); }
+  .crm-employee-shifts-zone { margin-left: 0; }
+}
+.crm-employee-shift-regular { border-style: dashed; border-color: var(--line); background: var(--soft); color: var(--ink); }

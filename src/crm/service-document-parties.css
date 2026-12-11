@@ -1,0 +1,34 @@
+.crm-document-party-sections {
+  display: grid;
+  gap: 4pt;
+  min-width: 0;
+  margin-block: 7pt;
+}
+
+.crm-document-party-section {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 6pt;
+  align-items: baseline;
+  padding: 5pt 7pt;
+  border: .65pt solid var(--order-line, var(--line-2, #c8c8c8));
+  border-radius: 7pt;
+  break-inside: avoid;
+}
+
+.crm-document-party-sections .crm-document-party-section > h3 {
+  margin: 0;
+  font-size: .94em;
+  white-space: nowrap;
+}
+
+.crm-document-party-data { min-width: 0; overflow-wrap: anywhere; }
+.crm-document-party-data > strong { margin-inline-end: 7pt; }
+.crm-document-party-data .crm-document-party-fields { display: inline; margin: 0; font-size: .9em; }
+.crm-document-party-fields > div { display: inline-block; max-width: 100%; margin-inline-end: 7pt; }
+.crm-document-party-fields :is(dt, dd) { display: inline; margin: 0; }
+.crm-document-party-fields dt { margin-inline-end: 3pt; font-weight: 650; }
+
+@media print {
+  .crm-document-party-section { border-color: #b8b8b8; }
+}

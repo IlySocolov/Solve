@@ -1,0 +1,144 @@
+.detailing-inspection-overview {
+  display: grid;
+  grid-template-columns: minmax(116px, .95fr) minmax(0, 1.05fr);
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.detailing-inspection-overview[data-desktop-action] {
+  grid-template-columns: minmax(0, min(35%, 240px)) minmax(0, 1fr);
+  gap: 8px;
+  container: inspection-overview / inline-size;
+}
+
+.detailing-inspection-overview-side {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.detailing-inspection-overview-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.detailing-inspection-overview-actions > :last-child { margin-inline-start: auto; }
+
+.crm-app .detailing-inspection-overview-actions > .btn {
+  gap: 5px;
+  min-width: min-content;
+  min-height: 36px;
+  height: auto;
+  padding-inline: 8px;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.detailing-inspection-overview-actions > .btn > svg { flex: none; }
+
+@container inspection-overview (max-width: 360px) {
+  .crm-app .detailing-inspection-overview-actions > .btn {
+    padding: 4px 5px;
+    font-size: 12px;
+  }
+
+  .detailing-inspection-overview-actions > .btn > svg { display: none; }
+}
+
+.detailing-inspection-overview-defects {
+  display: grid;
+  align-content: start;
+  max-height: 196px;
+  gap: 6px;
+  overflow: auto;
+  margin: 0;
+  padding: 2px 3px 2px 0;
+  list-style: none;
+}
+
+.detailing-inspection-overview-defects li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.detailing-inspection-overview-defects li > div { display: grid; flex: 1; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.detailing-inspection-overview-defects strong { font-size: 13px; }
+.detailing-inspection-overview-defects small, .detailing-inspection-overview-defects li > div > span { color: var(--muted); font-size: 12px; }
+.detailing-inspection-overview-defects li > div > span { white-space: pre-wrap; }
+.detailing-inspection-overview-empty { margin: 4px 0; color: var(--muted); font-size: 13px; }
+.detailing-no-defects { width: fit-content; max-width: 100%; }
+.crm-app .detail-intake .detailing-no-defects.btn.ghost[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-2);
+  box-shadow: inset 0 0 0 1px var(--accent-2);
+  color: var(--accent-2);
+}
+.crm-app .detail-intake .detailing-no-defects.btn.ghost[aria-pressed='true']::before { border-color: var(--accent-2); }
+
+.detailing-inspection-launcher {
+  position: relative;
+  min-width: 0;
+  width: min(100%, 290px);
+}
+
+.detailing-inspection-preview .detailing-inspection-map {
+  min-height: 0;
+  padding: 6px 12px;
+}
+
+.detailing-inspection-preview .detailing-car-grid { width: min(100%, 148px); }
+.detailing-inspection-preview .detailing-car-pin { cursor: inherit; }
+
+.detailing-inspection-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: transparent;
+  border-radius: 11px;
+  cursor: zoom-in;
+  transition: background-color 140ms ease;
+}
+
+.detailing-inspection-trigger:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--accent-2) 20%, transparent);
+}
+.detailing-inspection-trigger:focus-visible { outline-offset: -2px; }
+
+body:has(.detailing-inspection-dialog[open]) { overflow: hidden; }
+
+.detailing-inspection-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--service-workspace, var(--glass-strong));
+  color: var(--ink);
+}
+
+.detailing-inspection-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+.detailing-inspection-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px max(16px, var(--crm-inset));
+  border-bottom: 1px solid var(--line);
+  background: var(--service-header, var(--glass-strong));
+}
+
+.detailing-inspection-dialog-head h2 { margin: 0; font-size: clamp(20px, 2vw, 23px); }
+
+.detailing-inspection-dialog-content {
+  min-height: 0;
+  padding: 14px max(16px, var(--crm-inset));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.detailing-inspection-dialog .detailing-inspection-layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 31%); }
+.detailing-inspection-dialog .detailing-inspection-map { min-height: min(74dvh, 710px); }
+.detailing-inspection-dialog .detailing-car-grid { width: min(100%, 62dvh, 595px); }
+.detailing-inspection-dialog-notes { display: grid; width: min(100%, 600px); gap: 14px; margin-top: 14px; }

@@ -1,0 +1,83 @@
+.crm-finance-report.wash-finance-report {
+  overscroll-behavior: contain;
+}
+
+.wash-finance-report-tools > :not(:last-child) {
+  min-inline-size: 138px;
+}
+
+.wash-finance-report-error {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+.wash-finance-report-paper {
+  font-variant-numeric: tabular-nums;
+}
+
+.wash-finance-report-paper header img { flex: 0 0 auto; }
+
+.wash-finance-report-paper .crm-finance-report-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}
+
+.wash-finance-report-paper .crm-finance-report-summary div:last-child {
+  border-color: #e8cdb9;
+  background: #fff8f1;
+}
+
+.wash-finance-report-section + .wash-finance-report-section { margin-block-start: 22px; }
+.wash-finance-report-table { overscroll-behavior-x: contain; }
+.wash-finance-report-table table { font-size: .94em; }
+.wash-finance-report-table th { font-weight: 650; }
+.wash-finance-report-table :is(th, td) { vertical-align: top; }
+
+.wash-finance-report-table .wash-finance-report-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wash-finance-report-section:first-of-type .wash-finance-report-table :is(th, td):nth-child(2) {
+  white-space: nowrap;
+}
+
+.wash-finance-report-table small {
+  display: block;
+  margin-block-start: 2px;
+  color: #515963;
+  font-size: .85em;
+}
+
+.wash-finance-report-table tfoot {
+  color: #341f12;
+  background: #fff8f1;
+  font-weight: 700;
+}
+
+.wash-finance-report-table tfoot th[colspan] { text-align: left; }
+.wash-finance-report-table tfoot :is(th, td) { border-color: #e8cdb9; }
+
+@media screen and (max-width: 550px) {
+  .crm-finance-report .wash-finance-report-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+    gap: 6px;
+    padding: 8px;
+  }
+  .wash-finance-report-tools > .btn {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 5px;
+    white-space: nowrap;
+    font-size: .88em;
+  }
+  .wash-finance-report-tools > .crm-icon-control { width: 44px; }
+  .crm-finance-report .wash-finance-report-paper header img { width: 113px; }
+  .wash-finance-report-table table { font-size: .84em; }
+  .wash-finance-report-table table:has(th:nth-child(5)) { min-inline-size: 365px; }
+  .crm-finance-report-paper .wash-finance-report-table :is(th, td) { padding: 5px; }
+}
+
+@media screen and (max-width: 430px) {
+  .wash-finance-report-tools > :not(:last-child) svg { display: none; }
+}

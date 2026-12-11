@@ -1,0 +1,52 @@
+.crm-error-notice {
+  position: fixed;
+  inset: auto;
+  inset-block-start: var(--crm-notice-top, 16px);
+  inset-inline-end: var(--crm-notice-right, 16px);
+  z-index: 121;
+  width: min(460px, calc(100dvw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 10px;
+  background: #a3251d;
+  color: #fff;
+  box-shadow: 0 6px 15px -10px #251009;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+.crm-error-notice-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.crm-error-notice [role="alert"] {
+  display: flex;
+  flex: 1 1 15rem;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.crm-error-notice svg { flex: none; }
+.crm-error-notice p { margin: 0; }
+
+.crm-error-notice-content > button {
+  flex: none;
+  min-height: 32px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: inherit;
+  font-weight: 700;
+}
+
+.crm-error-notice-content > button:hover { background: rgb(255 255 255 / 17%); }
+.crm-app .crm-error-notice-content > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

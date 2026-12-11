@@ -1,0 +1,200 @@
+.branch-camera-settings,
+.branch-camera-panel {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.branch-camera-settings .branch-camera-panel,
+.branch-camera-shift {
+  padding: clamp(14px, 2vw, 24px);
+}
+
+.branch-camera-panel :is(h2, h3, p),
+.branch-camera-notice {
+  margin: 0;
+}
+
+.branch-camera-heading,
+.branch-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.branch-camera-heading {
+  justify-content: space-between;
+}
+
+.branch-camera-actions {
+  justify-content: flex-end;
+}
+
+.branch-camera-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.branch-camera-fields > label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.branch-camera-fields :is(input:not([type='checkbox']), select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: 12px;
+  padding-block: 8px;
+  padding-inline-start: 11px;
+  color: var(--ink);
+  background-color: var(--input-bg, var(--sunk));
+  font: inherit;
+}
+
+.branch-camera-fields input:not([type='checkbox']) { padding-inline-end: 11px; }
+.branch-camera-fields select:open { border-color: var(--accent); }
+
+.branch-camera-fields > .branch-camera-field-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+}
+
+.branch-camera-field-check input {
+  inline-size: 17px;
+  min-block-size: 17px;
+  margin: 0;
+  accent-color: var(--accent-2);
+}
+
+.branch-camera-link,
+.branch-camera-shift-grid > li {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.branch-camera-link legend { max-inline-size: 100%; padding-inline: 5px; overflow-wrap: anywhere; }
+
+.branch-camera-source,
+.branch-camera-mapping-body {
+  display: grid;
+  gap: 12px;
+}
+
+.branch-camera-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.branch-camera-help {
+  position: relative;
+  min-width: 0;
+}
+
+.branch-camera-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 40px;
+}
+
+.branch-camera-help-trigger svg { color: var(--accent-2); }
+
+.branch-camera-help-panel {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 4;
+  inline-size: min(380px, 100%);
+  padding: 12px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: 12px;
+  background: var(--input-bg, var(--sunk));
+  color: var(--ink);
+  box-shadow: 0 8px 26px rgb(0 0 0 / .2);
+}
+
+.branch-camera-docs { margin: 8px 0 0; padding-inline-start: 18px; }
+.branch-camera-docs li + li { margin-block-start: 4px; }
+.branch-camera-docs a { color: var(--accent-2); overflow-wrap: anywhere; }
+
+.branch-camera-add-source { justify-self: start; }
+.branch-camera-remove-source { margin-inline-start: auto; }
+.branch-camera-hint { color: var(--muted); }
+
+.branch-camera-mappings > summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 4px;
+}
+
+.branch-camera-mapping-body { margin-block-start: 10px; }
+
+.branch-camera-occupancy {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: .82em;
+  color: var(--muted);
+}
+
+.branch-camera-events,
+.branch-camera-shift-grid,
+.branch-camera-facts {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.branch-camera-events > li,
+.branch-camera-facts > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 4px;
+}
+
+.branch-camera-occupancy[data-state='free'] { color: #89dbaa; }
+
+.branch-camera-discrepancy,
+.branch-camera-occupancy[data-state='occupied'] { color: #f9a785; }
+
+.branch-camera-events time,
+.branch-camera-facts dt { color: var(--muted); }
+
+.branch-camera-facts dd { margin: 0; }
+
+.branch-camera-shift {
+  margin-block: var(--wash-page-panel-gap, 14px) 14px;
+}
+
+.branch-camera-shift-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+
+.branch-camera-shift-grid > li { display: grid; align-content: start; gap: 10px; }
+
+@media (max-width: 560px) {
+  .branch-camera-actions { justify-content: flex-start; }
+  .branch-camera-actions > button,
+  .branch-camera-help-trigger,
+  .branch-camera-source-actions > :is(a, button) { min-height: 40px; }
+  .branch-camera-remove-source { margin-inline-start: 0; }
+}

@@ -1,0 +1,95 @@
+.wash-clients-table-panel {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+  padding: clamp(12px, 1.6vw, 22px);
+}
+
+.wash-clients-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-inline-size: 0;
+}
+
+.wash-clients-table-tools .crm-search {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+  max-inline-size: 420px;
+}
+.wash-clients-table-scroll { min-inline-size: 0; overflow-x: auto; scrollbar-color: var(--line-2) transparent; }
+
+.wash-clients-table {
+  inline-size: 100%;
+  min-inline-size: 960px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.wash-client-plate-col { width: 13%; }
+.wash-client-contact-col { width: 16%; }
+.wash-client-note-col { width: 19%; }
+.wash-client-count-col { width: 8%; }
+.wash-client-date-col { width: 10.5%; }
+.wash-client-total-col { width: 12%; }
+.wash-client-average-col { width: 11%; }
+
+.wash-clients-table :is(th, td) {
+  padding: 10px clamp(8px, 1vw, 14px);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.wash-clients-table thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.wash-clients-table :is(th, td):nth-child(n + 4) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.wash-clients-table :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--glass-strong);
+}
+
+.wash-clients-table tbody tr { cursor: pointer; }
+.wash-clients-table tbody tr:last-child > * { border-block-end: 0; }
+.wash-clients-table tbody tr:is(:hover, :focus-within) > * { background: var(--soft); }
+.wash-clients-table tbody tr:is(:hover, :focus-within) > :first-child { background: var(--glass-hover); }
+
+.wash-clients-table tbody small {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.wash-client-table-open {
+  min-block-size: 36px;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.wash-client-table-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-line;
+}
+
+.wash-client-detail-page { min-inline-size: 0; }
+.wash-client-detail-page:focus { outline: none; }

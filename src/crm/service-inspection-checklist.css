@@ -1,0 +1,77 @@
+.service-inspection-checklist,
+.service-inspection-checklist-settings,
+.service-inspection-checklist-settings form {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.service-inspection-checklist h3,
+.service-inspection-checklist-settings h2 {
+  margin: 0;
+}
+
+.service-inspection-checklist-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-inspection-checklist-rows li {
+  min-width: 0;
+  padding-block: 9px;
+  border-top: 1px solid var(--order-line, var(--line));
+}
+
+.service-inspection-checklist-row,
+.service-inspection-checklist-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.service-inspection-checklist-row {
+  justify-content: space-between;
+}
+
+.service-inspection-checklist-row > strong {
+  overflow-wrap: anywhere;
+}
+
+.service-inspection-checklist [data-check-state="ok"]:is([aria-pressed="true"], .crm-badge) {
+  color: var(--green);
+  border-color: currentColor;
+}
+
+.service-inspection-checklist [data-check-state="issue"]:is([aria-pressed="true"], .crm-badge) {
+  color: var(--red);
+  border-color: currentColor;
+}
+
+.service-inspection-checklist-comment {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 8px;
+}
+
+.service-inspection-checklist-comment textarea {
+  width: 100%;
+}
+
+.service-inspection-checklist-note {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.service-inspection-checklist-setting {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.service-inspection-checklist-settings {
+  padding: clamp(12px, 2vw, 22px);
+}

@@ -1,0 +1,141 @@
+.crm-finance-report {
+  width: min(830px, calc(100% - 24px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--glass-strong);
+  color: var(--ink);
+}
+
+.crm-finance-report::backdrop { background: var(--crm-modal-scrim, #0a100bb5); }
+
+.crm-finance-report-tools {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--glass-strong);
+}
+
+.crm-finance-report-tools > :last-child { margin-left: auto; }
+
+.crm-finance-report-paper {
+  padding: clamp(14px, 3vw, 30px);
+  background: #fff;
+  color: #17191c;
+  color-scheme: light;
+}
+
+.crm-finance-report-paper header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 22px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #d2d6db;
+}
+
+.crm-finance-report-paper header img { width: 150px; max-width: 100%; height: auto; }
+.crm-finance-report-paper header h2 { margin: 0 0 3px; font-size: clamp(20px, 3vw, 28px); }
+.crm-finance-report-paper header p { margin: 0; color: #515963; }
+
+.crm-finance-report-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 19px;
+}
+
+.crm-finance-report-summary div {
+  padding: 10px;
+  border: 1px solid #d2d6db;
+  border-radius: 8px;
+}
+
+.crm-finance-report-summary dd {
+  margin: 4px 0 0;
+  font-size: 1.2em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.crm-finance-report-paper h3 { margin: 0 0 8px; }
+.crm-finance-report-operations { overflow-x: auto; }
+.crm-finance-report-paper table { width: 100%; border-collapse: collapse; text-align: left; }
+.crm-finance-report-paper :is(th, td) { padding: 6px 8px; border-bottom: 1px solid #d2d6db; overflow-wrap: anywhere; }
+.crm-finance-report-paper th { color: #363e48; }
+.crm-finance-report-paper :is(th, td):last-child { text-align: right; white-space: nowrap; }
+.crm-finance-report-paper td[colspan] { text-align: left; }
+
+@media screen and (max-width: 550px) {
+  .crm-finance-report-summary { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
+}
+
+@media print {
+  @page finance-report {
+    size: A4 portrait;
+    margin: 16mm;
+    background: #fff;
+  }
+
+  html:has(.crm-finance-report[open]),
+  body:has(.crm-finance-report[open]),
+  body:has(.crm-finance-report[open]) .crm-app {
+    background: #fff;
+    color-scheme: light;
+    overflow: visible;
+    min-height: 0;
+  }
+
+  body:has(.crm-finance-report[open]) .crm-app :not(:is(.crm-finance-report, .crm-finance-report *, :has(.crm-finance-report))) {
+    display: none;
+  }
+
+  .crm-finance-report::backdrop,
+  .crm-finance-report-tools,
+  .crm-window:has(.crm-finance-report[open])::before,
+  .crm-window:has(.crm-finance-report[open])::after {
+    display: none;
+  }
+
+  .crm-finance-report[open],
+  .crm-window:has(.crm-finance-report[open]),
+  .crm-finance-report-paper,
+  .crm-finance-report-operations {
+    position: static;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: white;
+    box-shadow: none;
+  }
+
+  .crm-finance-report-paper {
+    page: finance-report;
+    color: #121212;
+    font: 10pt/1.35 var(--font);
+  }
+
+  .crm-finance-report-paper header img { width: 105pt; filter: brightness(0); }
+  .crm-finance-report-paper :is(header p, th) { color: #262626; }
+  .crm-finance-report-paper :is(header, .crm-finance-report-summary div, th, td) { border-color: #c4c4c4; }
+
+  .crm-finance-report-paper header,
+  .crm-finance-report-summary,
+  .crm-finance-report-paper tr { break-inside: avoid; }
+  .crm-finance-report-paper thead { display: table-header-group; }
+}

@@ -1,0 +1,64 @@
+.crm-order-client-lookup > label {
+  color: var(--order-text, var(--ink));
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.crm-order-client-options {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.crm-order-client-options li > strong {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.crm-order-client-options[data-touch-select] { touch-action: pan-y pinch-zoom; }
+.crm-order-client-options[data-touch-select] > ul { margin: 0; padding: 0; list-style: none; }
+.crm-order-client-options[data-touch-select] :is(li, .btn) { min-height: 44px; }
+
+.crm-order-client-options[data-paginated='true']:not([data-touch-select]):popover-open {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.crm-order-client-options[data-paginated='true']:not([data-touch-select]) > ul {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.crm-order-client-lookup-pages {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding-block-start: 4px;
+  border-top: 1px solid var(--order-line, var(--line));
+}
+
+.crm-order-client-lookup-pages .btn {
+  min-height: 29px;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+
+.crm-order-client-create {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--order-accent, var(--accent-2));
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.crm-order-client-create:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  outline-offset: -2px;
+}

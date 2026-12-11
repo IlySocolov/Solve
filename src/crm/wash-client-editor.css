@@ -1,0 +1,23 @@
+.wash-client-editor-dialog .wash-client-editor-heading {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.wash-client-editor-dialog .wash-client-editor-heading .crm-icon-control {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wash-client-editor-dialog .crm-client-editor select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--input-bg, #141d14);
+  color: var(--ink);
+  font: inherit;
+}
+
+.wash-client-editor-dialog .crm-client-editor select:focus-visible { border-color: var(--accent); }

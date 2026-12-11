@@ -1,0 +1,400 @@
+.crm-service-settings,
+.crm-settings-links {
+  display: grid;
+  gap: 6px;
+}
+
+.crm-service-settings .crm-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 13px;
+  box-shadow: none;
+  text-align: left;
+}
+
+.crm-settings-link:hover {
+  border-color: var(--line-2);
+  background: var(--soft);
+}
+
+.crm-service-settings-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.crm-service-settings-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  color: var(--accent-2);
+  background: var(--accent-soft);
+}
+
+.crm-settings-row-end {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  color: var(--muted);
+}
+.crm-settings-row-end > svg { flex: none; }
+.crm-settings-row-end .crm-subscription-card-status { justify-content: end; margin: 0; font-size: 12px; }
+.crm-settings-row .crm-segments { flex: none; }
+.crm-settings-row .crm-segments button { padding: 5px 9px; }
+
+.crm-warehouse-settings-list { margin: 0; padding: 0; list-style: none; }
+.crm-inspection-device-settings { width: min(100%, 680px); min-height: 120px; }
+.crm-inspection-device-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.crm-inspection-device-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.crm-inspection-device-password p { margin: 0; color: var(--muted); }
+.crm-inspection-device-password output { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.crm-warehouse-settings-list .crm-money-row > strong { min-width: 0; overflow-wrap: anywhere; }
+.crm-warehouse-settings-list .crm-catalog-actions { flex: 0 1 auto; justify-content: end; }
+.crm-warehouse-settings-form { align-items: end; }
+.crm-warehouse-settings-form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.crm-service-directory-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(160px, .55fr);
+}
+
+.crm-enterprise-editor {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.crm-default-work-settings { margin-top: 12px; }
+.crm-document-footer-settings { margin-top: 12px; }
+.crm-document-footer-settings > h2 { margin: 0 0 10px; }
+.crm-document-footer-settings .crm-record-form { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.crm-document-footer-settings select { max-width: 360px; }
+.crm-document-footer-settings textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--soft);
+  font: inherit;
+  resize: vertical;
+}
+.crm-document-footer-settings textarea:focus { border-color: var(--accent); }
+.crm-default-work-settings .crm-panel-heading { flex-wrap: wrap; }
+.crm-default-work-settings > p { margin: 0 0 10px; color: var(--muted); }
+.crm-default-work-list { margin: 0 0 12px; padding: 0; list-style: none; }
+.crm-default-work-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.crm-default-work-list > li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.crm-default-work-list small { color: var(--muted); }
+.crm-default-work-list .crm-order-icon { flex: none; }
+
+.crm-enterprise-readiness {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.crm-enterprise-readiness > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+}
+
+.crm-enterprise-readiness dt { display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 700; }
+.crm-enterprise-readiness dt svg { color: var(--accent-2); }
+.crm-enterprise-readiness dd { margin: 0; color: var(--muted); font-size: 14px; }
+.crm-enterprise-readiness [data-ready='false'] dd { color: var(--accent-2); }
+
+.crm-enterprise-companies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.crm-enterprise-companies .btn { max-width: 100%; height: auto; overflow-wrap: anywhere; white-space: normal; }
+.crm-enterprise-companies .btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-2); }
+
+.crm-enterprise-editor input[aria-invalid='true'] {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 5%, var(--input-bg, var(--soft)));
+}
+
+.crm-enterprise-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.crm-enterprise-fields legend { padding-inline: 4px; color: var(--ink); font-weight: 700; }
+.crm-enterprise-fields p { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.crm-settings-time-field { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 14px; }
+.crm-settings-status { grid-column: 1 / -1; color: var(--accent-2); }
+
+.crm-service-directory .crm-money-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crm-employee-documents {
+  margin-top: 21px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.crm-employee-documents .crm-panel-heading { margin-bottom: 6px; }
+.crm-employee-documents-help { color: var(--muted); font-size: 14px; }
+.crm-employee-document-list { margin-top: 10px; list-style: none; }
+.crm-employee-document-list .crm-catalog-actions { justify-content: flex-end; }
+.crm-employee-documents .crm-form-error { margin-block: 8px; }
+.crm-employee-remove { color: var(--red); }
+
+.crm-employee-upload { position: relative; cursor: pointer; }
+.crm-employee-upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crm-employee-upload[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
+.crm-employee-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+@media (max-width: 560px) {
+  .crm-service-directory-editor, .crm-enterprise-editor, .crm-enterprise-fields, .crm-enterprise-readiness,
+  .crm-warehouse-settings-form, .crm-inspection-device-form { grid-template-columns: minmax(0, 1fr); }
+  .crm-service-settings-label { font-size: 15px; }
+  .crm-warehouse-settings-list .crm-money-row { align-items: start; flex-direction: column; }
+  .crm-warehouse-settings-list .crm-catalog-actions { justify-content: start; }
+  .crm-employee-document-list .crm-money-row { align-items: flex-start; flex-direction: column; }
+  .crm-employee-document-list .crm-catalog-actions { justify-content: flex-start; }
+}
+.crm-employee-workdays {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px;
+  grid-column: 1 / -1;
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+}
+.crm-employee-workdays > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.crm-record-form .crm-employee-workdays label { display: flex; align-items: center; gap: 5px; padding: 4px 6px; }
+.crm-record-form .crm-employee-workdays input { width: 16px; min-height: 0; height: 16px; accent-color: var(--accent); }
+.crm-employee-workdays p { color: var(--muted); font-size: 13px; }
+
+.crm-staff-split {
+  display: grid;
+  grid-template-columns: minmax(270px, .7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.crm-staff-directory-list,
+.crm-staff-directory-detail { min-width: 0; }
+
+.crm-staff-directory-list .crm-panel-heading .btn { min-height: 36px; }
+.crm-staff-directory-detail .crm-panel-heading { align-items: baseline; flex-wrap: wrap; }
+.crm-staff-directory-detail .crm-panel-heading h2 { overflow-wrap: anywhere; }
+.crm-staff-access h3 { font-size: 16px; }
+.crm-staff-access p { margin: 0; overflow-wrap: anywhere; }
+.crm-staff-access .wash-employee-control input,
+.crm-staff-app-dialog .wash-employee-control input {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--input-bg, var(--soft));
+  color: var(--ink);
+}
+.crm-staff-app-dialog h2 { margin: 0; }
+.crm-staff-app-dialog .wash-employee-control input { text-overflow: ellipsis; }
+.crm-staff-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.crm-staff-filters > :is(input, select) {
+  min-block-size: 39px;
+  min-inline-size: 0;
+  padding-block: 6px;
+  padding-inline-start: 10px;
+  color: var(--ink);
+  background-color: var(--input-bg, var(--soft));
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+}
+.crm-staff-filters > input { grid-column: 1 / -1; padding-inline-end: 10px; }
+.crm-staff-filters > select:nth-child(2):last-child { grid-column: 1 / -1; }
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .crm-staff-filters > select { padding-inline-end: 9px; }
+}
+
+.crm-staff-list { display: grid; gap: 4px; max-height: min(64vh, 680px); overflow: auto; list-style: none; padding: 3px; }
+.crm-staff-list-choice {
+  display: grid;
+  gap: 3px;
+  min-height: 43px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.crm-staff-list-choice:hover { background: var(--soft); }
+.crm-staff-list-choice[aria-pressed='true'] { border-color: var(--line-2); background: var(--accent-soft); }
+.crm-staff-list-choice small, .crm-staff-status { color: var(--muted); font-size: 13px; }
+.crm-staff-list-choice small:empty { display: none; }
+.crm-staff-date-control { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 14px; }
+.crm-staff-motivation-option,
+.crm-staff-form-help { grid-column: 1 / -1; }
+.crm-staff-group-form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.crm-staff-group-form > label:first-child { grid-column: 1 / -1; }
+.crm-staff-form-help { color: var(--muted); font-size: 14px; }
+.crm-motivation-rules { display: grid; grid-column: 1 / -1; min-width: 0; gap: 12px; }
+.crm-motivation-rules > .btn { justify-self: start; }
+.crm-motivation-rule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.crm-motivation-rule-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crm-motivation-rule-heading .btn { min-height: 32px; }
+.crm-motivation-rule > label { min-width: 0; }
+.crm-staff-members { display: grid; gap: 7px; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line); }
+.crm-staff-members ul { list-style: none; }
+.crm-staff-members li { display: flex; align-items: center; justify-content: space-between; gap: 3px 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.crm-staff-members li > span { min-width: 0; overflow-wrap: anywhere; }
+.crm-staff-members li small { display: block; color: var(--muted); }
+.crm-staff-members li .btn { min-height: 32px; }
+.crm-staff-member-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; align-items: center; }
+
+.crm-staff-payouts { display: grid; gap: 10px; }
+.crm-staff-payout-form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.crm-staff-payout-note { grid-column: 1 / -1; }
+.crm-staff-payout-filters { grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.crm-staff-payout-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.crm-staff-payout-totals .crm-panel { display: grid; gap: 3px; }
+.crm-staff-payout-totals dd { margin: 0; color: var(--ink); font-size: clamp(19px, 2vw, 27px); font-weight: 750; }
+.crm-staff-payout-totals small { color: var(--muted); }
+.crm-staff-payout-log { min-width: 0; }
+.crm-staff-payout-log .crm-segments { margin-bottom: 10px; }
+.crm-staff-payout-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--soft);
+}
+.crm-staff-payout-table { position: relative; container: crm-payouts-list / inline-size; overflow: auto; }
+.crm-staff-payout-table table { min-width: 620px; width: 100%; border-collapse: collapse; font-size: 14px; }
+.crm-staff-payout-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.crm-staff-payout-table th { color: var(--muted); white-space: nowrap; }
+.crm-staff-payout-table .btn { min-height: 32px; }
+
+@container crm-payouts-list (max-width: 620px) {
+  .crm-staff-payout-table table { display: block; min-width: 0; }
+  .crm-staff-payout-table thead {
+    position: absolute;
+    inset: 0 auto auto 0;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .crm-staff-payout-table tbody { display: grid; }
+  .crm-staff-payout-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding-block: 9px;
+    border-block-end: 1px solid var(--line);
+  }
+  .crm-staff-payout-table tbody tr:last-child { border-block-end: 0; }
+  .crm-staff-payout-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .crm-staff-payout-table tbody [data-label]::before {
+    display: block;
+    margin-block-end: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 550;
+    content: attr(data-label);
+  }
+  .crm-staff-payout-table td[colspan] { grid-column: 1 / -1; }
+}
+
+@media (max-width: 850px) {
+  .crm-staff-split { grid-template-columns: minmax(0, 1fr); }
+  .crm-staff-list { max-height: 35vh; }
+}
+@media (max-width: 560px) {
+  .crm-staff-group-form,
+  .crm-motivation-rule,
+  .crm-staff-payout-form,
+  .crm-staff-payout-filters,
+  .crm-staff-payout-totals { grid-template-columns: minmax(0, 1fr); }
+}

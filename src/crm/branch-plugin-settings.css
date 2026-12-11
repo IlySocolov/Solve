@@ -1,0 +1,139 @@
+.branch-plugin-settings,
+.branch-plugin-list,
+.branch-plugin-panel,
+.branch-plugin-form,
+.branch-plugin-fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+}
+
+.branch-plugin-settings { container: branch-plugin-settings / inline-size; }
+.branch-plugin-settings > h1,
+.branch-plugin-panel > h2,
+.branch-plugin-heading h2,
+.branch-plugin-panel p,
+.branch-plugin-error { margin: 0; }
+.branch-plugin-settings > h1 { font-size: clamp(26px, 2.7vw, 32px); }
+.branch-plugin-panel h2 { font-size: clamp(17px, 1.8vw, 22px); }
+
+.branch-plugin-heading,
+.branch-plugin-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.branch-plugin-heading { justify-content: space-between; }
+.branch-plugin-top { padding-block-start: 16px; }
+.branch-plugin-actions > .btn,
+.branch-plugin-top > .btn { min-block-size: 44px; white-space: normal; }
+
+.branch-plugin-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
+
+.crm-panel.branch-plugin-link {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  min-block-size: 154px;
+  padding: 14px;
+  border-radius: 14px;
+  text-align: start;
+  font: inherit;
+  color: var(--ink);
+  background: var(--glass);
+  cursor: pointer;
+}
+
+.crm-panel.branch-plugin-link:hover { border-color: var(--accent-2); }
+.branch-plugin-link:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.branch-plugin-link-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.branch-plugin-arrow { color: var(--muted); }
+.branch-plugin-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+
+.branch-plugin-link-text { display: grid; gap: 3px; min-inline-size: 0; }
+.branch-plugin-link-text strong { overflow-wrap: anywhere; }
+.branch-plugin-link-text small,
+.branch-plugin-panel p { color: var(--muted); }
+.branch-plugin-link-text small { overflow-wrap: anywhere; }
+.branch-plugin-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  inline-size: fit-content;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.branch-plugin-status[data-status='unavailable'],
+.branch-plugin-status[data-status='loading'],
+.branch-plugin-status[data-status='unknown'],
+.branch-plugin-status[data-status='disabled'] { background: var(--sunk); color: var(--muted); }
+.branch-plugin-status[data-status='ready'] { background: var(--green-bg); color: var(--green); }
+.branch-plugin-status[data-status='error'] { background: var(--red-bg); color: var(--red); }
+
+.branch-plugin-overview p { color: var(--ink); font-weight: 650; }
+.branch-plugin-overview ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.35em;
+  color: var(--muted);
+}
+.branch-plugin-overview li::marker { color: var(--accent-2); }
+.branch-plugin-archive > summary { cursor: pointer; font-weight: 650; }
+.branch-plugin-archive > p { color: var(--muted); }
+
+.branch-plugin-error { color: var(--danger, var(--red)); overflow-wrap: anywhere; }
+.branch-plugin-fieldset {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+
+.branch-plugin-fieldset > legend { padding-inline: 5px; }
+.branch-plugin-fieldset > button { justify-self: start; }
+.branch-plugin-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.branch-plugin-field { display: grid; min-inline-size: 0; gap: 5px; }
+.branch-plugin-recipient { inline-size: min(100%, 295px); }
+.branch-plugin-field > :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--input-bg, var(--sunk));
+  color: var(--ink);
+  font: inherit;
+}
+
+@container branch-plugin-settings (width < 760px) {
+  .branch-plugin-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container branch-plugin-settings (width < 324px) {
+  .branch-plugin-list { grid-template-columns: minmax(0, 1fr); }
+}

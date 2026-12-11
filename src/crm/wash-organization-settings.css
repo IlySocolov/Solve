@@ -1,0 +1,46 @@
+.wash-organization-settings,
+.wash-organization-panel,
+.wash-organization-hours {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.wash-organization-settings { min-inline-size: 0; }
+.wash-organization-settings > .btn { justify-self: start; }
+.wash-organization-settings h1,
+.wash-organization-settings h2,
+.wash-organization-muted,
+.wash-organization-panel .crm-form-error { margin: 0; }
+.wash-organization-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.wash-organization-panel,
+.wash-organization-time-fields > div { min-inline-size: 0; }
+.wash-organization-panel { padding: clamp(14px, 2vw, 22px); }
+.wash-organization-panel h2 { font-size: 19px; }
+.wash-organization-requisites { display: grid; gap: 8px; margin: 0; }
+.wash-organization-requisites > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 6px 12px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.wash-organization-requisites dd { margin: 0; font-weight: 650; }
+.wash-organization-requisites dt,
+.wash-organization-muted { color: var(--muted); }
+.wash-organization-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.wash-organization-time-fields > div { display: grid; gap: 5px; }
+.wash-organization-time-fields .crm-date-trigger { inline-size: 100%; }
+@media (max-width: 760px) {
+  .wash-organization-grid { grid-template-columns: minmax(0, 1fr); }
+}

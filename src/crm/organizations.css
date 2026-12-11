@@ -1,0 +1,150 @@
+.crm-organizations {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.crm-organizations-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, .75fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.crm-organizations-directory {
+  display: grid;
+  gap: 10px;
+}
+
+.crm-organization-filters { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.crm-organizations-list { max-height: 59dvh; overflow: auto; scrollbar-width: thin; }
+.crm-organizations-list:empty { display: none; }
+
+.crm-organizations-list li + li { margin-top: 4px; }
+
+.crm-organizations-list button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.crm-organizations-list button:hover { background: var(--soft); }
+
+.crm-organizations-list button[aria-pressed='true'] {
+  border-color: var(--bubble-edge);
+  background: var(--accent-soft);
+}
+
+.crm-organizations-list small { color: var(--muted); }
+
+.crm-organization-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.crm-organization-details .crm-panel-heading { align-items: start; }
+.crm-organization-details .crm-panel-heading > div { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+
+.crm-organization-requisites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.crm-organization-requisites:empty { display: none; }
+.crm-organization-requisites dt, .crm-organization-status { color: var(--muted); }
+
+.crm-organization-cars {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+
+.crm-organization-car-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.crm-organization-car-list .btn {
+  min-height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.crm-organization-car-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.crm-organization-car-actions .crm-select { flex: 1 1 min(180px, 100%); }
+.crm-organization-car-actions select { width: 100%; }
+.crm-organization-dialog { width: min(660px, calc(100% - 24px)); }
+.crm-organization-form { display: grid; gap: 12px; }
+
+.crm-organization-form > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.crm-organization-wide { grid-column: 1 / -1; }
+.crm-organization-form label { display: grid; gap: 4px; min-width: 0; }
+
+.crm-organization-form input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--input-bg, var(--sunk));
+  color: var(--ink);
+}
+
+.crm-organization-form input:focus-visible { border-color: var(--accent); }
+
+.crm-organization-role-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-width: 0;
+  padding: 0;
+  margin: 2px 0 0;
+  border: 0;
+}
+
+.crm-organization-role-editor label { display: flex; gap: 5px; align-items: center; }
+.crm-organization-role-editor input { accent-color: var(--accent); }
+
+.crm-organization-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .crm-organizations-layout { grid-template-columns: minmax(0, 1fr); }
+  .crm-organizations-list { max-height: 36dvh; }
+}

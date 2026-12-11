@@ -1,0 +1,119 @@
+.demo-payment-settings,
+.demo-payment-panel,
+.demo-payment-fields,
+.demo-payment-field,
+.demo-payment-dialog-body {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+}
+
+.demo-payment-panel h2,
+.demo-payment-dialog h2 {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 23px);
+}
+
+.demo-payment-heading,
+.demo-payment-actions,
+.demo-payment-provider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.demo-payment-heading,
+.demo-payment-provider {
+  justify-content: space-between;
+}
+
+.demo-payment-mode {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.demo-payment-settings h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.7vw, 32px);
+}
+
+.demo-payment-settings > .demo-payment-heading { padding-block-start: 16px; }
+.demo-payment-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.demo-payment-field { gap: 5px; }
+.demo-payment-field > :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--input-bg, var(--sunk));
+  color: var(--ink);
+  font: inherit;
+}
+
+.demo-payment-actions .btn { min-block-size: 44px; white-space: normal; }
+.demo-payment-provider { padding-block: 8px; border-block-end: 1px solid var(--line); }
+.demo-payment-provider-config { display: grid; gap: 8px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }
+.demo-payment-provider p { margin: 0; color: var(--muted); }
+.demo-payment-provider-label { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
+.demo-payment-provider-details { display: grid; min-inline-size: 0; flex: 1 1 220px; gap: 3px; overflow-wrap: anywhere; }
+.demo-payment-settings .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-2); }
+.demo-payment-error { margin: 0; color: var(--danger, var(--red-2, #a32533)); overflow-wrap: anywhere; }
+.demo-payment-table { min-inline-size: 0; overflow-x: auto; }
+.demo-payment-table > table { inline-size: 100%; min-inline-size: 740px; border-collapse: collapse; }
+.demo-payment-table :is(td, th) { padding: 9px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+.demo-payment-table small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+
+.demo-payment-dialog {
+  inline-size: min(460px, calc(100% - 24px));
+  max-inline-size: none;
+  max-block-size: calc(var(--crm-visible-height, 100dvh) - 24px);
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--glass-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.demo-payment-dialog::backdrop {
+  background: rgb(0 0 0 / 48%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.demo-payment-dialog-body { padding: 16px; }
+.demo-payment-dialog .btn.demo-payment-close {
+  inline-size: 44px;
+  block-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.demo-payment-amount { margin: 0; font-size: 28px; font-weight: 650; }
+.demo-payment-qr { display: grid; justify-items: center; gap: 6px; margin: 0; color: var(--muted); }
+.demo-payment-qr img { display: block; inline-size: min(100%, 220px); background: white; }
+.demo-payment-facts { display: grid; gap: 6px; }
+.demo-payment-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block-end: 5px;
+  border-block-end: 1px solid var(--line);
+}
+.demo-payment-facts dt { color: var(--muted); }
+.demo-payment-facts dd { text-align: end; overflow-wrap: anywhere; min-inline-size: 0; }
+.demo-payment-items h3 { margin: 0; font-size: 16px; }
+.demo-payment-dialog .demo-payment-actions { justify-content: end; }
+.demo-payment-history-list { margin-block: 8px; }
+.demo-payment-history > .demo-payment-actions { margin-block-start: 4px; }
+.demo-payment-history form { margin-block-start: 12px; }

@@ -1,0 +1,148 @@
+.crm-app[data-branch-type='detailing'] {
+  --detailing-section-gap: 14px;
+  --detailing-heading-height: 42px;
+}
+
+.crm-badge.inspection-transfer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: normal;
+}
+
+.inspection-transfer-status > svg {
+  flex: none;
+  padding: 2px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-window[data-shell='service'][data-workspace='intake'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.crm-app[data-branch-type='detailing'] .crm-window[data-workspace='intake'] > .crm-service-topbar { display: none; }
+.crm-app[data-branch-type='detailing'] .crm-window[data-shell='service'][data-workspace='intake'] .crm-main {
+  grid-row: 1;
+  padding-block-start: env(safe-area-inset-top);
+}
+
+@media (max-width: 1024px), (max-width: 1440px) and (any-pointer: coarse) {
+  :is(html, body, #root):has(.crm-app[data-branch-type='detailing']) {
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: hidden;
+    overflow: clip;
+    overscroll-behavior: none;
+  }
+
+  .crm-app[data-branch-type='detailing'] {
+    position: relative;
+    block-size: 100vh;
+    block-size: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  .crm-app[data-branch-type='detailing'] .crm-main { overscroll-behavior-y: none; }
+
+  .crm-app[data-branch-type='detailing'] .crm-window[data-workspace='intake'] {
+    position: fixed;
+    inset: var(--crm-visible-top, 0px) 0 auto;
+    block-size: var(--crm-visible-height, 100dvh);
+    container: detailing-intake-viewport / size;
+  }
+
+  .crm-app[data-branch-type='detailing'][data-crm-keyboard] .crm-window[data-shell='service'][data-workspace='intake'] .crm-main {
+    padding-block-start: 0;
+  }
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main :is(.hero, .service-booking-page-heading) {
+  margin: 0;
+  padding: var(--detailing-section-gap) 0;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main :is(.crm-shift, .crm-inventory) > .hero,
+.crm-app[data-branch-type='detailing'] .crm-main .service-booking-page-heading {
+  padding-block-end: 0;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main :is(.hero h1, .service-booking-page-heading h1, .crm-employee-work-history > h1) {
+  align-content: center;
+  min-block-size: var(--detailing-heading-height);
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(20px, 2vw, 23px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  text-shadow: none;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main .crm-employee-work-history {
+  padding-block-start: var(--detailing-section-gap);
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main .hero-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--detailing-section-gap);
+  padding: 0;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main .hero h1 .word { animation: none; }
+
+.crm-app[data-branch-type='detailing'] .crm-main .hero-actions {
+  gap: var(--detailing-section-gap);
+  margin: 0;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main .crm-shift > .hero {
+  grid-template-areas: 'title date' 'actions summary';
+  align-items: start;
+  gap: var(--detailing-section-gap);
+}
+
+.crm-app[data-branch-type='detailing'] .crm-shift .hero-copy { display: contents; }
+.crm-app[data-branch-type='detailing'] .crm-shift .hero h1 { grid-area: title; }
+.crm-app[data-branch-type='detailing'] .crm-shift .hero-sub {
+  grid-area: date;
+  align-self: center;
+  justify-self: end;
+  margin: 0;
+  text-align: end;
+}
+.crm-app[data-branch-type='detailing'] .crm-shift .hero-actions { grid-area: actions; }
+.crm-app[data-branch-type='detailing'] .crm-shift .crm-shift-work-summary { grid-area: summary; }
+.crm-app[data-branch-type='detailing'] .crm-shift .hero-actions .btn {
+  min-width: 0;
+  min-height: var(--detailing-heading-height);
+  padding-inline: 18px;
+  font-size: 14px;
+}
+
+.crm-app[data-branch-type='detailing'] .crm-main :is(
+  .service-booking-page, .service-booking-calendar, .service-booking-date-row, .service-booking-date-commands,
+  .crm-shift, .crm-shift-service-grid, .crm-shift-work-grid, .crm-shift-column,
+  .crm-inventory, .crm-inventory-toolbar, .crm-inventory-operations, .crm-inventory-filters,
+  .crm-journal-toolbar, .crm-journal-filters,
+  .crm-finance-period, .crm-finance-period-dates, .crm-finance-summary, .crm-finance-grid,
+  .crm-service-settings, .crm-settings-links, .crm-staff-split
+) { gap: var(--detailing-section-gap); }
+
+.crm-app[data-branch-type='detailing'] .crm-main .crm-panel-heading {
+  gap: var(--detailing-section-gap);
+  margin-block-end: var(--detailing-section-gap);
+}
+
+.crm-app[data-branch-type='detailing'] .crm-inventory-operations { margin-inline-start: auto; }
+
+@media (max-width: 690px) {
+  .crm-app[data-branch-type='detailing'] .crm-main .crm-shift > .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title date' 'actions actions' 'summary summary';
+  }
+}

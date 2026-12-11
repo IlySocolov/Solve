@@ -1,0 +1,8 @@
+[Unit]
+Description=Retire drained SOLVE CRM backend slots
+After=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/solve/current/scripts/deploy-saas.sh retire-drained
+SuccessExitStatus=75

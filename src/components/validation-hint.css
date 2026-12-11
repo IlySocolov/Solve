@@ -1,0 +1,55 @@
+.crm-validation-hint {
+  --validation-edge: var(--bubble-edge);
+  display: none;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(340px, var(--crm-validation-max-width, calc(100vw - 16px)));
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 13px;
+  border: 1px solid var(--validation-edge);
+  border-radius: 10px;
+  background: #24301f;
+  color: var(--ink);
+  box-shadow: 0 9px 24px #0008;
+  font: 620 14px/1.35 var(--font);
+  pointer-events: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.crm-validation-hint:popover-open { display: flex; }
+.crm-validation-hint svg { flex: none; color: var(--accent-2); }
+.crm-validation-hint::before {
+  position: absolute;
+  left: var(--crm-validation-arrow, 18px);
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: inherit;
+  content: '';
+}
+.crm-validation-hint[data-placement='below']::before {
+  top: -6px;
+  border-top: 1px solid var(--validation-edge);
+  border-left: 1px solid var(--validation-edge);
+}
+.crm-validation-hint[data-placement='above']::before {
+  bottom: -6px;
+  border-right: 1px solid var(--validation-edge);
+  border-bottom: 1px solid var(--validation-edge);
+}
+.crm-app [data-crm-validation] { border-color: var(--accent-deep); }
+
+.crm-app[data-enterprise='service'] .crm-validation-hint {
+  --validation-edge: color-mix(in srgb, var(--red) 36%, var(--glass-strong));
+  background: color-mix(in srgb, var(--glass-strong) 92%, var(--red));
+  color: var(--red);
+  box-shadow: var(--shadow-pop);
+}
+.crm-app[data-enterprise='service'] .crm-validation-hint svg { color: var(--red); }
+.crm-app[data-enterprise='service'] :is([data-crm-validation], [aria-invalid='true']) { --crm-focus-ring: var(--red); }
+.crm-app[data-enterprise='service'] [data-crm-validation] { border-color: var(--red); }
+.crm-app[data-enterprise='service'] :is(.crm-enterprise-select, .crm-field):has(> :is([data-crm-validation], [aria-invalid='true'])) {
+  --crm-focus-ring: var(--red);
+}

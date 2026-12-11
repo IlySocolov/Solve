@@ -1,0 +1,431 @@
+.detailing-inspection {
+  --inspection-panel: var(--glass-strong, #fff);
+  --inspection-line: var(--line, #d6dbe4);
+  --inspection-text: var(--ink, #172033);
+  --inspection-muted: var(--muted, #526071);
+  --inspection-accent: var(--accent, #1d5baa);
+  --inspection-selected: var(--accent-soft, #eaf3ff);
+  --inspection-map-bg: var(--glass-2, #f3f6fa);
+  --inspection-map-grid: color-mix(in srgb, var(--inspection-line) 58%, transparent);
+  --inspection-car-fill: var(--inspection-panel);
+  --inspection-car-glass: color-mix(in srgb, var(--line-2) 28%, var(--inspection-panel));
+  --inspection-car-wheel: color-mix(in srgb, var(--inspection-muted) 28%, var(--inspection-panel));
+  --inspection-car-line: color-mix(in srgb, var(--inspection-muted) 80%, var(--inspection-panel));
+  --inspection-car-detail: color-mix(in srgb, var(--inspection-muted) 53%, var(--inspection-panel));
+  color: var(--inspection-text);
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.detailing-inspection-header,
+.detailing-defect-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailing-inspection-header {
+  margin-bottom: 14px;
+}
+
+.detailing-inspection-header h3,
+.detailing-defect-heading h4 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.detailing-inspection-header h3 { font-size: 19px; }
+.detailing-defect-heading h4 { font-size: 14px; }
+
+.detailing-inspection-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--inspection-line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: var(--inspection-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detailing-inspection-count strong { color: var(--inspection-text); }
+
+.detailing-inspection-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.detailing-inspection-map {
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+  padding: 15px 20px;
+  border: 1px solid var(--inspection-line);
+  border-radius: 11px;
+  background-color: var(--inspection-map-bg);
+  background-image: linear-gradient(var(--inspection-map-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--inspection-map-grid) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+}
+
+.detailing-car-grid {
+  display: grid;
+  grid-template-areas: '. front .' 'left top right' '. rear .';
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 3px 6px;
+  width: min(100%, 295px);
+}
+
+.detailing-car-zone--front { grid-area: front; }
+.detailing-car-zone--left { grid-area: left; }
+.detailing-car-zone--top { grid-area: top; }
+.detailing-car-zone--right { grid-area: right; }
+.detailing-car-zone--rear { grid-area: rear; }
+
+.detailing-car-surface {
+  position: relative;
+  aspect-ratio: 100 / 180;
+  width: 100%;
+}
+
+:is(.detailing-car-zone--front, .detailing-car-zone--rear) .detailing-car-surface { aspect-ratio: 100 / 49; }
+
+.detailing-car-zone-label {
+  display: block;
+  overflow: hidden;
+  text-align: center;
+  color: var(--inspection-muted);
+  font-size: 11px;
+  font-weight: 660;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.detailing-car-target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  pointer-events: none;
+}
+
+.detailing-car-target:focus-visible { outline: 2px solid var(--inspection-accent); }
+
+.detailing-car-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--inspection-car-detail);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+
+.detailing-car-outline {
+  fill: var(--inspection-car-fill);
+  stroke: var(--inspection-car-line);
+  stroke-width: 1.7;
+}
+
+.detailing-car-target :is(.detailing-car-outline, .detailing-car-wheel) {
+  cursor: crosshair;
+  pointer-events: visiblePainted;
+}
+
+.detailing-car-target:is(:hover, :focus-visible) .detailing-car-outline {
+  stroke: var(--inspection-accent);
+  stroke-width: 2;
+}
+
+.detailing-car-glass { fill: var(--inspection-car-glass); }
+.detailing-car-wheel { fill: var(--inspection-car-wheel); stroke: var(--inspection-car-line); }
+.detailing-car-lights { stroke: var(--inspection-car-line); }
+
+.detailing-car-keyboard-point {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--inspection-accent);
+  border-radius: 50%;
+  background: var(--inspection-panel);
+}
+
+.detailing-car-pending-point {
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.detailing-defect-choices {
+  position: fixed;
+  inset: auto;
+  width: min(226px, calc(100vw - 16px));
+  overflow: auto;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--inspection-line);
+  border-radius: 12px;
+  background: var(--inspection-panel);
+  color: var(--inspection-text);
+  box-shadow: var(--shadow-pop);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .detailing-defect-choices:popover-open { animation: detailing-defect-choices-appear 140ms ease-out; }
+  @keyframes detailing-defect-choices-appear {
+    from { opacity: .7; translate: 0 4px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+
+.detailing-defect-choices .detailing-defect-heading {
+  align-items: center;
+  padding: 1px 5px 3px 8px;
+}
+
+.detailing-defect-choice {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--inspection-text);
+  text-align: start;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.detailing-defect-choice:hover { background: var(--soft); }
+.detailing-defect-choice:focus-visible { outline-offset: -2px; }
+
+.detailing-defect-swatch {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--inspection-pin, #7852b1);
+}
+
+.detailing-car-pin,
+.detailing-defect-number {
+  --inspection-pin: #7852b1;
+  --inspection-pin-text: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 999px;
+  background: var(--inspection-pin);
+  color: var(--inspection-pin-text);
+  font-size: 11px;
+  font-weight: 770;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+:is(.detailing-inspection, .detailing-inspection-overview-defects) [data-defect='scratch'] { --inspection-pin: #ffd466; --inspection-pin-text: #392603; }
+:is(.detailing-inspection, .detailing-inspection-overview-defects) [data-defect='chip'] { --inspection-pin: #f59b55; --inspection-pin-text: #411d02; }
+:is(.detailing-inspection, .detailing-inspection-overview-defects) [data-defect='dent'] { --inspection-pin: #b83e43; }
+:is(.detailing-inspection, .detailing-inspection-overview-defects) [data-defect='scuff'] { --inspection-pin: #35807c; }
+:is(.detailing-inspection, .detailing-inspection-overview-defects) [data-defect='crack'] { --inspection-pin: #396eaa; }
+
+.detailing-car-pin {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  border-color: var(--inspection-car-fill);
+  box-shadow: 0 1px 5px rgb(23 39 61 / 29%);
+  cursor: pointer;
+}
+
+.detailing-car-pin[aria-expanded='true'] {
+  z-index: 2;
+  outline: 2px solid var(--inspection-pin);
+  outline-offset: 2px;
+}
+
+.detailing-car-pin:focus-visible { outline: 2px solid var(--inspection-accent); outline-offset: 3px; }
+.detailing-car-pin:disabled { cursor: progress; }
+
+.detailing-inspection-details {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.detailing-inspection-details > .detailing-defect-heading { align-items: center; }
+
+.detailing-defect-list,
+.detailing-defect-photos {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailing-defect-list {
+  max-height: 174px;
+  overflow-y: auto;
+}
+
+.detailing-defect-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--inspection-line);
+  border-radius: 10px;
+  background: var(--inspection-panel);
+  color: var(--inspection-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.detailing-defect-list button[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--inspection-accent) 46%, var(--inspection-line));
+  background: var(--inspection-selected);
+}
+
+.detailing-defect-list button:focus-visible { outline-offset: -2px; }
+.detailing-defect-list button:disabled { cursor: progress; }
+
+.detailing-defect-description {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.detailing-defect-description strong { font-size: 13px; }
+.detailing-defect-description small { color: var(--inspection-muted); font-size: 11px; }
+
+.detailing-defect-photo-count {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--inspection-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.detailing-defect-photo-count svg { width: 14px; height: 14px; }
+
+.detailing-defect-empty,
+.detailing-defect-note {
+  margin: 0;
+  color: var(--inspection-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.detailing-defect-note { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.detailing-defect-editor {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--inspection-line);
+  border-radius: 11px;
+  background: var(--inspection-panel);
+}
+
+.detailing-defect-editor .detailing-defect-heading { align-items: center; }
+
+.detailing-defect-editor-buttons {
+  display: flex;
+  gap: 5px;
+}
+
+.detailing-defect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detailing-defect-actions .btn { padding-inline: 12px; }
+
+.detailing-defect-photos {
+  grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+  gap: 7px;
+}
+
+.detailing-defect-photos li { position: relative; }
+
+.detailing-defect-photos a {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1.25;
+  border: 1px solid var(--inspection-line);
+  border-radius: 8px;
+  background: var(--inspection-map-bg);
+}
+
+.detailing-defect-photos a > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 10px;
+}
+
+.detailing-defect-photos .crm-order-photo-unavailable {
+  padding: 3px;
+  font-size: 11px;
+}
+
+.detailing-defect-photos .detailing-photo-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--inspection-panel);
+}
+
+.detailing-inspection-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 590px) {
+  .detailing-inspection-layout { grid-template-columns: minmax(0, 1fr); }
+  .detailing-inspection-map { min-height: 0; padding: 10px 12px; }
+  .detailing-car-grid { width: min(100%, 251px); }
+}
+
+@media (pointer: coarse) {
+  .detailing-defect-choice { min-height: 44px; }
+
+  .detailing-car-pin::after {
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    content: '';
+  }
+}

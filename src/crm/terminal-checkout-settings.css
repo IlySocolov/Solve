@@ -1,0 +1,12 @@
+.terminal-checkout-settings,
+.terminal-checkout-confirmation { display: grid; min-inline-size: 0; gap: 10px; }
+.terminal-checkout-settings > .branch-plugin-heading > h3 { margin: 0; font-size: 1.05rem; }
+.terminal-checkout-download > p { color: var(--muted); font-size: 0.875rem; }
+.terminal-checkout-confirmation { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.terminal-checkout-copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.terminal-checkout-copy-row > .btn { min-block-size: 44px; }
+.terminal-checkout-credentials input { font-family: ui-monospace, monospace; }
+@media (max-width: 540px) {
+  .terminal-checkout-copy-row { grid-template-columns: minmax(0, 1fr); }
+  .terminal-checkout-copy-row > .btn { justify-self: start; }
+}

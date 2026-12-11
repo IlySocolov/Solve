@@ -1,0 +1,494 @@
+.crm-main[data-view='messenger']:has(> .crm-messenger-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.crm-messenger-page {
+  --messenger-unread-bg: #ffa363;
+  --messenger-unread-ink: #28170d;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.crm-messenger-titlebar,
+.crm-messenger-title,
+.crm-messenger-provider-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crm-messenger-titlebar { justify-content: space-between; }
+.crm-messenger-titlebar h1 { margin: 0; }
+.crm-messenger-provider-indicators { margin: 0; padding: 0; list-style: none; }
+.crm-messenger-channel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--glass);
+}
+.crm-messenger-channel:hover { background: var(--glass-hover); }
+.crm-messenger-channel[aria-pressed='true'] {
+  border-color: var(--messenger-provider-color, var(--accent));
+  background: color-mix(in srgb, var(--glass), var(--messenger-provider-color, var(--accent)) 18%);
+}
+.crm-messenger-provider-indicators li[data-provider='avito'] { --messenger-provider-color: #52baf9; }
+.crm-messenger-provider-indicators li[data-provider='telegram'] { --messenger-provider-color: #5fc1ee; }
+.crm-messenger-provider-indicators li[data-provider='whatsapp'] { --messenger-provider-color: #68dc93; }
+.crm-messenger-provider-indicators li[data-provider='max'] { --messenger-provider-color: #6a4af0; --messenger-provider-ink: #fff; }
+.crm-messenger-provider-indicators img { object-fit: contain; border-radius: 5px; }
+.crm-messenger-provider-indicators span {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  min-width: 17px;
+  padding: 1px 3px;
+  border: 1px solid var(--card);
+  border-radius: 999px;
+  background: var(--messenger-provider-color, var(--messenger-unread-bg));
+  color: var(--messenger-provider-ink, #0d2533);
+  font-size: 10px;
+  font-weight: 750;
+  text-align: center;
+}
+
+.crm-messenger-unread-total {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.crm-messenger-unread-total strong,
+.crm-messenger-conversation-count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--messenger-unread-bg);
+  color: var(--messenger-unread-ink);
+  font-weight: 750;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-messenger-inbox {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(190px, 30%) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.crm-messenger-conversations,
+.crm-messenger-message-history {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.crm-messenger-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-end: 1px solid var(--line);
+}
+
+.crm-messenger-account-filter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.crm-messenger-account-filter select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--sunk);
+  color: var(--ink);
+}
+.crm-messenger-account-label {
+  display: block;
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crm-messenger-search {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px;
+  border-block-end: 1px solid var(--line);
+}
+.crm-messenger-search-button,
+.crm-messenger-search-field {
+  box-sizing: border-box;
+  height: 40px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--sunk);
+}
+.crm-messenger-search-button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.crm-messenger-search-button:hover { background: var(--glass-hover); border-color: var(--accent); }
+.crm-messenger-search-field {
+  display: flex;
+  align-items: center;
+  padding-inline: 8px 3px;
+  min-width: 0;
+}
+.crm-messenger-search-field:focus-within { border-color: var(--accent); }
+.crm-messenger-search-field input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+}
+.crm-messenger-search-field input::placeholder { color: var(--faint); }
+.crm-messenger-search-field input:focus-visible { outline: none; }
+.crm-messenger-search-field input::-webkit-search-cancel-button { display: none; }
+.crm-messenger-search-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.crm-messenger-search-clear:hover { background: var(--glass-hover); color: var(--ink); }
+
+.crm-messenger-conversations {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.crm-messenger-search-empty { margin: 0; padding: 14px; color: var(--muted); }
+
+.crm-messenger-conversation {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-auto-rows: max-content;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+.crm-messenger-conversation:is(:hover, [aria-current='true']) { background: var(--glass-hover); }
+.crm-messenger-conversation[data-unread] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--messenger-unread-bg);
+}
+.crm-messenger-conversation[data-unread]:is(:hover, [aria-current='true']) {
+  background: color-mix(in srgb, var(--accent-soft), var(--messenger-unread-bg) 15%);
+}
+.crm-messenger-conversation:focus-visible { outline-offset: -2px; }
+.crm-messenger-conversation-name {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.crm-messenger-conversation-name strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crm-messenger-conversation-name img { flex: 0 0 auto; border-radius: 4px; object-fit: contain; }
+.crm-messenger-conversation-time {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.crm-messenger-conversation-phone,
+.crm-messenger-conversation-preview {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crm-messenger-conversation-preview { display: flex; align-items: center; gap: 5px; }
+.crm-messenger-conversation-preview > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.crm-messenger-conversation-count { grid-area: 1 / 2; justify-self: end; }
+.crm-messenger-conversation-tags {
+  display: flex;
+  grid-column: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.crm-messenger-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.crm-messenger-chat-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--line);
+}
+.crm-messenger-chat-contact { flex: 1; min-width: 0; }
+.crm-messenger-chat-heading h2 { margin: 0; font-size: clamp(16px, 2.5vw, 21px); overflow-wrap: anywhere; }
+.crm-messenger-chat-title,
+.crm-messenger-chat-tags,
+.crm-messenger-tag-list,
+.crm-messenger-tag-form,
+.crm-messenger-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.crm-messenger-tag-list { column-gap: 4px; max-block-size: 7rem; overflow: auto; }
+.crm-messenger-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-inline-size: 13rem;
+  min-block-size: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.crm-messenger-tag > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-messenger-tag-remove,
+.crm-messenger-tag-control,
+.crm-messenger-contact-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-block-size: 30px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.crm-messenger-tag-remove { flex: none; min-block-size: 24px; min-inline-size: 24px; padding: 0; }
+.crm-messenger-tag-control,
+.crm-messenger-contact-link { border: 1px solid var(--line); background: var(--glass); }
+.crm-messenger-tag-remove:hover:not(:disabled),
+.crm-messenger-tag-control:hover:not(:disabled),
+.crm-messenger-contact-link:hover { background: var(--glass-hover); color: var(--accent-2); }
+.crm-messenger-tag-form input {
+  padding: 3px 6px;
+  width: min(13ch, 100%);
+  min-inline-size: 0;
+  min-block-size: 30px;
+  font-size: 16px;
+}
+.crm-messenger-chat-tags > [role='alert'] { flex-basis: 100%; font-size: 13px; }
+.crm-messenger-contact-actions { margin-block-start: 4px; }
+.crm-messenger-contact-link svg { flex: none; }
+.crm-messenger-contact-note { color: var(--muted); font-size: 13px; }
+.crm-messenger-contact-link,
+.crm-messenger-contact-note {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.crm-messenger-thread .crm-messenger-chat-back { display: none; }
+.crm-messenger-message-history { flex: 1; padding: 12px 14px; }
+.crm-messenger-message-history:focus-visible { outline-offset: -2px; }
+.crm-messenger-messages {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crm-messenger-messages > li {
+  display: grid;
+  justify-self: start;
+  gap: 4px;
+  min-width: 0;
+  max-width: min(94%, 38rem);
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--glass-hover);
+}
+.crm-messenger-messages > li[data-direction='outgoing'] { justify-self: end; background: var(--accent-soft); }
+.crm-messenger-messages p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.crm-messenger-messages time { color: var(--muted); font-size: 12px; }
+.crm-messenger-message-media {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.crm-messenger-message-meta { display: flex; align-items: center; gap: 5px; }
+.crm-messenger-delivery { display: inline-flex; flex: none; align-items: center; color: var(--muted); }
+.crm-messenger-delivery[data-status='read'] { color: var(--accent-2); }
+
+.crm-messenger-composer {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--line);
+}
+.crm-messenger-composer-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 16px;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.crm-messenger-composer-status .crm-loading-gear { flex: none; inline-size: 12px; block-size: 12px; }
+.crm-messenger-composer-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-messenger-demo-note { color: var(--muted); overflow-wrap: anywhere; }
+.crm-messenger-composer-controls {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+.crm-messenger-composer-controls textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 6em;
+  padding: 8px 10px;
+  resize: none;
+}
+.crm-messenger-composer-controls[data-text-only] {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.crm-messenger-load-more.btn {
+  display: block;
+  margin: 8px auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.crm-messenger-icon-button.btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.crm-messenger-composer-file,
+.crm-messenger-file-label,
+.crm-messenger-chat-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.crm-messenger-composer-file {
+  width: fit-content;
+  max-width: 100%;
+  padding-inline-start: 8px;
+  border-radius: 8px;
+  background: var(--glass-hover);
+}
+.crm-messenger-file-label > svg { flex: 0 0 auto; }
+.crm-messenger-file-label > span { min-width: 0; overflow-wrap: anywhere; }
+.crm-messenger-file-label > small { flex: 0 0 auto; color: var(--muted); }
+.crm-messenger-chat-error { flex-wrap: wrap; padding: 6px 14px; }
+.crm-messenger-inbox-error { margin: 0; color: var(--red); overflow-wrap: anywhere; }
+.crm-messenger-refresh-status .crm-loading[data-mode='inline'] {
+  display: inline-flex;
+  align-items: center;
+  inline-size: auto;
+  padding: 0 8px;
+}
+
+.crm-messenger-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.crm-messenger-empty p { margin: 0; }
+.crm-messenger-empty-content { display: grid; justify-items: center; gap: 12px; }
+
+@media (max-width: 670px) {
+  .crm-messenger-page { gap: 8px; }
+  .crm-messenger-channel { width: 44px; height: 44px; }
+  .crm-messenger-inbox { grid-template-columns: minmax(0, 1fr); }
+  .crm-messenger-sidebar { border: 0; }
+  .crm-messenger-inbox > .crm-messenger-empty,
+  .crm-messenger-inbox[data-thread-open] > .crm-messenger-sidebar { display: none; }
+  .crm-messenger-thread .crm-messenger-chat-back { display: grid; }
+  .crm-messenger-message-history,
+  .crm-messenger-chat-heading,
+  .crm-messenger-composer { padding-inline: 8px; }
+  .crm-messenger-composer-controls { gap: 5px; }
+  .crm-messenger-composer-controls > button[type='submit'] { padding-inline: 8px; }
+  .crm-app[data-crm-keyboard] .crm-messenger-page:has([data-thread-open]) .crm-messenger-titlebar { display: none; }
+}

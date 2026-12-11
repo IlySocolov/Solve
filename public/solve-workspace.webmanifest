@@ -1,0 +1,18 @@
+{
+  "id": "/login?workspace=resume",
+  "name": "SOLVE",
+  "short_name": "SOLVE",
+  "description": "Рабочее пространство филиала автосервиса",
+  "lang": "ru",
+  "start_url": "/login?workspace=resume",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c1c1b",
+  "theme_color": "#1c1c1b",
+  "icons": [
+    { "src": "/icons/solve-install-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/solve-install-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/solve-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/solve-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

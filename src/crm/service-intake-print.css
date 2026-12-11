@@ -1,0 +1,191 @@
+/* Use the same geometry to measure the document on screen and print it on A4. */
+.crm-service-document-print[data-one-sheet] {
+  display: block;
+  --ink: #121212;
+  --muted: #404040;
+}
+
+@media screen {
+  .crm-service-document-print[data-one-sheet] {
+    position: fixed;
+    inset: 0 auto auto -10000px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@media print {
+  html:has(.crm-service-document-print[data-one-sheet]),
+  body:has(> .crm-service-document-print[data-one-sheet]) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: white;
+    color-scheme: light;
+  }
+
+  body:has(> .crm-service-document-print[data-one-sheet]) > :not(.crm-service-document-print[data-one-sheet]) {
+    display: none !important;
+  }
+
+  .crm-service-document-print[data-paginated] .crm-service-intake-page {
+    block-size: auto;
+    break-inside: auto;
+  }
+
+  .crm-service-document-print[data-paginated] .crm-service-intake-content {
+    position: static;
+    inline-size: 100%;
+  }
+
+  .crm-service-document-print[data-paginated] .crm-service-sheet { display: block; }
+  .crm-service-document-print[data-paginated] .crm-service-sheet > * { margin-block-end: 7pt; }
+  .crm-service-document-print[data-paginated] .crm-order-paper-table { overflow: visible; }
+  .crm-service-document-print[data-paginated] .crm-order-paper-table thead { display: table-header-group; }
+  .crm-service-document-print[data-paginated] .crm-order-paper-table tr { break-inside: avoid; }
+}
+
+.crm-service-intake-page {
+  position: relative;
+  inline-size: 180mm;
+  block-size: 265mm;
+  break-inside: avoid;
+}
+
+.crm-service-intake-content {
+  --intake-print-scale: 1;
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: calc(180mm / var(--intake-print-scale));
+  zoom: var(--intake-print-scale);
+}
+
+:is(.crm-order-readonly, .crm-order-print)[data-service-paper] .crm-order-paper-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+}
+
+[data-service-paper] .crm-order-paper-head > .crm-order-paper-title { text-align: end; }
+[data-service-paper] .crm-order-paper-order-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125pt), 1fr));
+  gap: 8pt;
+  align-items: start;
+}
+
+[data-service-paper] .crm-order-paper-order-notes > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+[data-service-paper] .crm-order-paper-order-notes dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+[data-service-paper] .crm-service-document-footer-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media screen {
+  .crm-order-readonly[data-service-paper] .crm-order-paper-head h1,
+  .crm-order-readonly[data-service-paper] .crm-order-paper-number { display: block; margin: 0; }
+  .crm-order-readonly[data-service-paper] .crm-order-paper-head h1 { font-size: clamp(16px, 2vw, 22px); }
+  .crm-order-readonly[data-service-paper] .crm-order-paper-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+    width: 100%;
+    margin: 8px 0 0;
+    text-align: start;
+  }
+  .crm-order-readonly[data-service-paper] .crm-order-paper-totals div {
+    display: grid;
+    align-content: start;
+    justify-content: start;
+    gap: 3px;
+    margin: 0;
+  }
+  .crm-order-readonly[data-service-paper] .crm-order-paper-footer { margin-block-start: 10px; }
+  .crm-order-readonly[data-service-paper] .crm-order-paper-recommendations { margin-block-start: 14px; }
+}
+
+.crm-service-intake-content .crm-order-print[data-service-paper] {
+  display: flow-root;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: #121212;
+  font: 10pt/1.26 Jura, 'Segoe UI', Arial, sans-serif;
+
+  :is(h1, h2, h3, p, dl, dd) { margin: 0; }
+  :is(dd, p, strong) { overflow-wrap: anywhere; }
+
+  .crm-order-paper-head {
+    gap: 4pt 9pt;
+    padding-bottom: 2pt;
+    border-bottom: .75pt solid #a8a8a8;
+  }
+
+  .crm-order-paper-head h1 { font-size: 18pt; line-height: 1.15; font-weight: 650; }
+  .crm-order-paper-number { font-size: 12pt; font-weight: 700; }
+  .crm-order-paper-brand img { display: block; width: 77pt; height: auto; filter: brightness(0); }
+  .crm-order-paper-visit dt { font-size: 8.5pt; }
+  .crm-order-paper-visit dd { font-weight: 650; }
+
+  .crm-order-paper-visit {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8pt;
+    margin: 6pt 0 7pt;
+  }
+
+  .crm-order-paper-visit > div { padding-inline: 6pt; }
+  .crm-order-paper-positions { margin: 7pt 0 4pt; font-size: 13pt; line-height: 1.2; }
+
+  table {
+    width: 100%;
+    margin: 0 0 6pt;
+    border-collapse: collapse;
+  }
+
+  :is(th, td) {
+    padding: 3.5pt 4.5pt;
+    border-bottom: .6pt solid #c8c8c8;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  th { border-block: .75pt solid #a8a8a8; font-size: 9pt; }
+  :is(th, td):nth-last-child(-n + 3) { text-align: end; }
+
+  .crm-order-paper-totals {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    padding: 0;
+    border: .6pt solid #b8b8b8;
+    border-radius: 6pt;
+  }
+
+  .crm-order-paper-totals div { display: grid; gap: 2pt; margin: 0; padding: 3pt 6pt; }
+  .crm-order-paper-totals div + div { border-inline-start: .6pt solid #b8b8b8; }
+  .crm-order-paper-totals dt { font-size: 8.5pt; }
+  .crm-order-paper-totals div:last-child { border-top: 0; font-weight: 700; }
+  .crm-order-paper-totals div:last-child dd { font-size: 11pt; }
+  .crm-order-paper-recommendations { min-width: 0; margin-top: 5pt; }
+  .crm-order-paper-notes > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2pt; margin: 4pt 0; }
+  .crm-order-paper-notes dt { font-weight: 650; }
+
+  .crm-order-paper-signatures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15pt;
+    padding-top: 15pt;
+  }
+
+  .crm-order-paper-signatures span {
+    padding-top: 3pt;
+    border-top: .75pt solid #565656;
+    color: #464646;
+    font-size: 8.5pt;
+  }
+
+  .crm-order-paper-footer .crm-service-document-footer-text { margin-top: 5pt; }
+}

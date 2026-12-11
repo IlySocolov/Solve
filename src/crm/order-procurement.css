@@ -1,0 +1,39 @@
+.crm-order-procurement {
+  min-width: 0;
+}
+
+.crm-order-procurement summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  color: var(--order-text);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.crm-order-procurement summary::-webkit-details-marker { display: none; }
+.crm-order-procurement summary > svg { flex: 0 0 auto; rotate: -90deg; }
+.crm-order-procurement[open] > summary > svg { rotate: 0deg; }
+.crm-order-procurement-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 8px;
+  padding: 0 9px 9px;
+}
+
+.crm-order-stock-issue {
+  flex: 0 1 auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.crm-order-procurement-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  padding: 0 9px 9px;
+}

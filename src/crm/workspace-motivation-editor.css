@@ -1,0 +1,62 @@
+.tc-motivation-editor {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.tc-motivation-editor > fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 14px;
+  border: 0;
+}
+.tc-motivation-editor label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.tc-motivation-editor input:not(.tc-select-native) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--tc-line-strong);
+  border-radius: 10px;
+  color: var(--tc-ink);
+  background: var(--tc-input);
+}
+.tc-motivation-editor :is(.crm-motivation-rules, .tc-motivation-legacy) {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.tc-motivation-editor :is(.crm-motivation-rules, .tc-motivation-legacy) > .tc-button { justify-self: start; }
+.tc-motivation-editor .crm-motivation-rule {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+  padding: 12px;
+  border: 1px solid var(--tc-line);
+  border-radius: 12px;
+}
+.tc-motivation-editor .crm-motivation-rule-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tc-motivation-editor .crm-motivation-rule-heading h3 { margin: 0; font-size: 15px; }
+.tc-motivation-editor footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .tc-motivation-editor .crm-motivation-rule { grid-template-columns: minmax(0, 1fr); }
+  .tc-motivation-editor footer > button { flex: 1 1 auto; }
+}

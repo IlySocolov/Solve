@@ -1,0 +1,80 @@
+.service-order-inspection,
+.service-order-inspection-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: start;
+}
+
+.service-order-inspection-head,
+.service-order-inspection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.service-order-inspection-head { justify-content: space-between; }
+.service-order-inspection :is(h2, h3) { margin: 0; }
+.service-order-inspection .crm-badge { gap: 6px; }
+
+.service-order-inspection-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.service-order-inspection-panel {
+  padding: clamp(10px, 2vw, 18px);
+  border: 1px solid var(--order-line, var(--line));
+  border-radius: 12px;
+}
+
+.service-order-inspection .detailing-inspection-overview:not([data-desktop-action]) {
+  grid-template-columns: minmax(116px, min(36%, 290px)) minmax(0, 1fr);
+}
+.service-order-inspection .detailing-inspection-overview-actions { flex-wrap: wrap; align-items: center; }
+.service-order-inspection .detailing-inspection-preview .detailing-car-zone-label { white-space: normal; }
+
+.service-order-inspection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.crm-app .service-order-inspection :is(.service-order-inspection-controls, .detailing-inspection-overview-actions) > .btn {
+  max-width: 100%;
+  white-space: nowrap;
+}
+.service-order-inspection-transfer { margin-inline-start: auto; }
+
+.service-order-inspection .crm-order-field textarea { min-height: 60px; }
+
+.service-order-inspection .detail-photo-add {
+  grid-template-columns: minmax(0, 200px) auto;
+}
+
+.service-order-inspection .detail-intake-photo-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.service-order-inspection .detailing-no-defects[aria-pressed='true'] {
+  color: var(--accent-2);
+  border-color: var(--accent-2);
+  background: var(--accent-soft);
+}
+
+@media (max-width: 1280px) {
+  .service-order-inspection-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .service-order-inspection .detail-photo-add { grid-template-columns: minmax(0, 1fr); }
+  .service-order-inspection .detail-photo-add .crm-order-photo-buttons { grid-column: 1; }
+}

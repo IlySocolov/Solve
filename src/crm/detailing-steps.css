@@ -1,0 +1,65 @@
+.crm-app[data-branch-type='detailing'] .crm-window[data-workspace='intake'] .crm-main:has(> .detail-intake[data-layout='steps']) {
+  overflow: hidden;
+  overflow: clip;
+  padding-block-end: 0;
+}
+
+.detail-intake[data-layout='steps'] {
+  width: min(100%, 920px);
+  height: 100%;
+  min-block-size: 0;
+  margin-inline: auto;
+}
+
+.detail-intake[data-layout='steps'] .detail-intake-title { flex: none; }
+.detail-intake[data-layout='steps'] .detail-intake-top .btn { min-height: 44px; }
+
+.detail-intake[data-layout='steps'] .detail-step-card {
+  flex-basis: 0;
+  min-block-size: 0;
+  container-type: inline-size;
+}
+
+.detail-intake[data-layout='steps'] .detail-step-scroll {
+  flex: 1 1 0;
+  min-block-size: 0;
+  min-width: 0;
+  padding: 0;
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
+}
+
+.detail-step-scroll:focus-visible { outline-offset: -2px; }
+
+.detail-intake[data-layout='steps'] .detail-step-scroll .detail-step-body {
+  padding-block-end: var(--detail-inset);
+}
+
+.detail-intake[data-layout='steps'] .detail-step-body :where(input, select, textarea, button) {
+  scroll-margin-block: 10px;
+}
+
+.detail-compact-actions { flex: none; min-width: 0; }
+.detail-compact-actions .detail-step-actions {
+  position: static;
+  align-items: flex-end;
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
+}
+.detail-compact-actions .detail-step-next { flex: 1 1 140px; min-width: 0; }
+.detail-compact-actions .btn { min-height: 44px; }
+.detail-compact-actions .detail-feedback { margin-block: 6px; }
+
+@container (max-width: 430px) {
+  .detail-intake[data-layout='steps'] .detail-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-compact-actions .detail-step-next .btn { flex: 1 1 auto; }
+}
+
+.crm-app[data-crm-keyboard] .detail-intake[data-layout='steps'] { padding-block-start: 0; }
+.crm-app[data-crm-keyboard] .detail-intake[data-layout='steps'] > :is(.detail-intake-title, .detailing-order-tabs) { display: none; }
+.crm-app[data-crm-keyboard] .detail-intake .detail-steps .btn.ghost { min-height: 44px; }
+.crm-app[data-crm-keyboard] .detail-step-head { padding-block: 8px; }
+.crm-app[data-crm-keyboard] .detail-compact-actions .detail-step-actions { padding-block: 8px; }
+
+@container detailing-intake-viewport (max-height: 300px) {
+  .crm-app[data-crm-keyboard] .detail-step-card > .detail-steps { display: none; }
+}

@@ -1,0 +1,52 @@
+.wash-app-update {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.wash-app-update-announcement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.wash-app-update-label {
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.wash-app-update .wash-app-update-button {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-inline-size: 6rem;
+  min-block-size: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--glass-strong);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.wash-app-update .wash-app-update-button:not(:disabled):hover { background: var(--sunk); }
+.wash-app-update .wash-app-update-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 520px) {
+  .wash-app-update-label { display: none; }
+}
+
+@media print {
+  .wash-app-update { display: none; }
+}

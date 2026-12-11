@@ -1,0 +1,9 @@
+.terminal-checkout-notice { display: grid; gap: 6px; min-inline-size: 0; }
+.terminal-checkout-notice:empty { display: none; }
+.terminal-checkout-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.terminal-receipt { display: grid; gap: 4px; justify-items: start; }
+.terminal-receipt-note, .terminal-receipt details { color: var(--muted); font-size: .85em; }
+.terminal-receipt summary { cursor: pointer; }
+.terminal-receipt dl { display: grid; gap: 3px; margin: 4px 0 0; }
+.terminal-receipt dl div { display: flex; flex-wrap: wrap; gap: 5px 8px; }
+.terminal-receipt dd { margin: 0; overflow-wrap: anywhere; }

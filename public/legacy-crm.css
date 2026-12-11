@@ -1,0 +1,308 @@
+* {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+html {
+  background: #232221;
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: #f5f1ed;
+  font: 16px/1.5 Arial, sans-serif;
+}
+
+main, header, section {
+  display: block;
+}
+
+a {
+  color: #ffad70;
+}
+
+a:focus, button:focus, input:focus, select:focus, textarea:focus {
+  outline: 2px solid #ffad70;
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  padding-right: 16px;
+  padding-left: 16px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.top {
+  background: #211f1e;
+  border-bottom: 1px solid #49423d;
+}
+
+.top-inner {
+  min-height: 66px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  overflow: hidden;
+}
+
+.brand {
+  display: inline-block;
+  line-height: 44px;
+  vertical-align: middle;
+}
+
+.brand img {
+  display: inline-block;
+  vertical-align: middle;
+  width: 106px;
+  height: 34px;
+}
+
+.logout {
+  float: right;
+  margin: 0;
+}
+
+.main {
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+
+.panel {
+  padding: 22px;
+  border: 1px solid #49423d;
+  border-radius: 12px;
+  background: #2c2926;
+  word-wrap: break-word;
+}
+
+.sign-in {
+  max-width: 440px;
+  margin: 24px auto 0;
+}
+
+h1, h2, h3, p {
+  margin: 0 0 12px;
+}
+
+h1 {
+  margin-bottom: 8px;
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+h2 {
+  margin-top: 22px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+h3 {
+  display: inline-block;
+  margin-right: 8px;
+  margin-bottom: 2px;
+  font-size: 18px;
+}
+
+.muted, .order-number {
+  color: #c0b7af;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: bold 16px/24px Arial, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+}
+
+.primary {
+  color: #fff;
+  background: #b84b00;
+}
+
+.primary:hover, .primary:active {
+  background: #a44300;
+}
+
+.secondary {
+  color: #f5f1ed;
+  background: #292624;
+  border-color: #83776c;
+}
+
+.secondary:hover, .secondary:active {
+  background: #3a3430;
+  border-color: #96887b;
+}
+
+.fill {
+  width: 100%;
+}
+
+.toolbar {
+  margin-top: 17px;
+}
+
+.booking-help {
+  margin-top: -6px;
+  font-size: 14px;
+}
+
+.field {
+  display: block;
+  margin-bottom: 15px;
+  font-weight: bold;
+}
+
+.field input, .field select, .field textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid #83776c;
+  border-radius: 6px;
+  background: #282624;
+  color: #f5f1ed;
+  font: normal 16px/24px Arial, sans-serif;
+}
+
+.field input::-webkit-input-placeholder {
+  color: #c0b7af;
+}
+
+.field input::placeholder {
+  color: #c0b7af;
+  opacity: 1;
+}
+
+.field input, .field textarea {
+  -webkit-appearance: none;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.notice {
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #83776c;
+  border-radius: 7px;
+  background: #292624;
+}
+
+.error {
+  color: #ffc0a3;
+  border-color: #a56553;
+  background: #3e2a26;
+}
+
+.success {
+  color: #b2dfb6;
+  border-color: #6a8a6d;
+  background: #26372a;
+}
+
+.choices, .order-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.choices li + li {
+  margin-top: 8px;
+}
+
+.choices a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #83776c;
+  border-radius: 6px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.choices a:hover, .choices a:active {
+  background: #3a3430;
+  border-color: #96887b;
+}
+
+.choices a span {
+  display: block;
+  color: #c0b7af;
+  font-weight: normal;
+}
+
+.order {
+  padding: 16px 0;
+  border-top: 1px solid #49423d;
+}
+
+.order:last-child {
+  padding-bottom: 0;
+}
+
+.order-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #493526;
+  color: #ffad70;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.status-form .field {
+  margin-bottom: 8px;
+  max-width: 260px;
+}
+
+@media (min-width: 580px) {
+  .fields-row {
+    overflow: hidden;
+  }
+
+  .fields-row > .field {
+    float: left;
+    width: 49%;
+  }
+
+  .fields-row > .field + .field {
+    float: right;
+  }
+}
+
+@media (max-width: 420px) {
+  .main {
+    padding-top: 16px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .sign-in {
+    margin-top: 8px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+}

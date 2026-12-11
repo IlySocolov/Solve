@@ -1,0 +1,73 @@
+.crm-service-sheet-inspection {
+  margin-block: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crm-service-inspection-chart { margin: 0; }
+.crm-service-sheet-inspection h3 { margin: 0 0 8px; }
+.crm-service-inspection-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(145px, auto);
+  align-items: center;
+  gap: 12px;
+}
+
+.crm-service-inspection-diagram .detailing-inspection-map { min-height: 0; padding: 8px 13px; }
+.crm-service-inspection-diagram .detailing-car-grid { width: min(100%, 240px); }
+.crm-service-inspection-diagram .detailing-car-pin { cursor: inherit; }
+.crm-service-inspection-diagram .detailing-car-zone-label { overflow: visible; font-size: 10px; white-space: normal; }
+.crm-service-inspection-chart .crm-service-inspection-legend,
+.crm-service-sheet-inspection .crm-service-inspection-findings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-service-inspection-chart .crm-service-inspection-legend li,
+.crm-service-sheet-inspection .crm-service-inspection-findings li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0;
+}
+
+.crm-service-inspection-legend small,
+.crm-service-inspection-zone { color: var(--muted); }
+.crm-service-sheet-inspection .crm-service-inspection-findings { margin-block-start: 10px; }
+.crm-service-sheet-inspection p { margin: 2px 0 0; white-space: pre-wrap; }
+.crm-service-sheet-inspection .crm-service-inspection-note { margin: 0 0 7px; }
+.crm-service-inspection-checklist { margin-block-start: 10px; }
+.crm-service-inspection-checklist dl { display: grid; gap: 6px; margin: 0; }
+.crm-service-inspection-checklist dl > div {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.crm-service-inspection-checklist dd { margin: 0; }
+
+@media screen and (max-width: 560px) {
+  .crm-service-inspection-diagram { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .crm-service-inspection-chart .crm-service-inspection-legend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); }
+}
+
+@media print {
+  .crm-service-sheet-inspection { --muted: #404040; margin-block: 10pt; }
+  .crm-service-sheet-inspection h3 { font-size: 12pt; break-after: avoid; }
+  .crm-service-sheet-inspection :is(figure, li, dl > div) { break-inside: avoid; }
+  .crm-service-inspection-diagram { grid-template-columns: minmax(0, 280px) 1fr; }
+  .crm-service-inspection-diagram .detailing-inspection {
+    --inspection-line: #dfe3e6;
+    --inspection-car-fill: #fff;
+    --inspection-car-glass: #eef1f4;
+    --inspection-car-wheel: #e2e5e9;
+    --inspection-car-line: #555b61;
+    --inspection-car-detail: #868a90;
+  }
+  .crm-service-inspection-diagram .detailing-inspection-map { background: white; }
+  .crm-service-inspection-diagram .detailing-car-grid { width: min(100%, 180px); }
+  .crm-service-sheet-inspection :is(.detailing-car-pin, .detailing-defect-swatch, .detailing-defect-number) { print-color-adjust: exact; }
+  .crm-service-inspection-diagram .detailing-car-pin { box-shadow: none; }
+}

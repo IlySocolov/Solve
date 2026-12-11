@@ -1,0 +1,72 @@
+.crm-subscription-card-status {
+  display: flex;
+  align-items: center;
+  gap: 7px 10px;
+  flex-wrap: wrap;
+}
+
+.crm-subscription-admin {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.crm-subscription-client { display: grid; gap: 14px; }
+
+.crm-subscription-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.crm-subscription-summary > div {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.crm-subscription-summary dt { color: var(--muted); font-size: 14px; }
+.crm-subscription-summary dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.crm-subscription-summary dd small { display: block; color: var(--muted); font-weight: 500; }
+.crm-subscription-summary .crm-badge { max-width: 100%; white-space: normal; line-height: 1.25; }
+
+.crm-subscription-tariff { grid-template-columns: minmax(0, 1fr); margin: 12px 0 0; }
+.crm-subscription-payment { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crm-subscription-payment h3, .crm-subscription-note { grid-column: 1 / -1; }
+.crm-subscription-payment h3 { scroll-margin-top: 12px; }
+.crm-subscription-payment .crm-select select { width: 100%; text-transform: capitalize; }
+.crm-subscription-payment .crm-select option { text-transform: capitalize; }
+
+.crm-subscription-payments { list-style: none; }
+.crm-subscription-payment-info { min-width: 0; overflow-wrap: anywhere; }
+.crm-subscription-payment-info p { margin-top: 4px; color: var(--muted); font-size: 14px; }
+.crm-subscription-remove { color: var(--red); }
+.crm-subscription .crm-settings-status, .crm-subscription .crm-form-error { margin-top: 4px; }
+.crm-subscription-pending { display: grid; gap: 8px; justify-items: start; }
+
+.crm-subscription-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunk);
+}
+.crm-subscription-table { width: 100%; min-width: 470px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.crm-subscription-table th, .crm-subscription-table td { padding: 10px 12px; text-align: left; }
+.crm-subscription-table thead th { color: var(--muted); font-size: .875rem; font-weight: 600; }
+.crm-subscription-table tbody tr { border-top: 1px solid var(--line); }
+.crm-subscription-table tbody th { font-weight: 650; }
+.crm-subscription-table .crm-badge { white-space: normal; }
+.crm-subscription-more { margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .crm-subscription-admin { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 440px) {
+  .crm-subscription-payment { grid-template-columns: minmax(0, 1fr); }
+  .crm-subscription-payments .crm-money-row { flex-direction: column; align-items: start; }
+}

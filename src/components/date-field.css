@@ -1,0 +1,129 @@
+.crm-date-field { min-width: 0; }
+.crm-date-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--sunk);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.2;
+  text-align: start;
+  white-space: nowrap;
+}
+.crm-date-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crm-date-trigger > svg { display: block; flex: none; color: var(--muted); }
+.crm-date-trigger-icon { width: 42px; justify-content: center; padding-inline: 0; }
+.crm-date-placeholder { color: var(--muted); }
+.crm-date-trigger:is(:hover, :focus-visible) { border-color: var(--accent); }
+.crm-date-popover {
+  position: fixed;
+  inset: auto;
+  width: min(326px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 16px;
+  background: #1b231a;
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
+}
+.crm-date-nav { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 5px; }
+.crm-date-nav strong { text-align: center; line-height: 1.2; text-transform: capitalize; }
+.crm-date-nav button { display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border-radius: 8px; }
+.crm-date-nav button > svg { display: block; }
+.crm-date-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 5px 0 9px;
+  text-align: center;
+}
+.crm-date-days span { padding: 5px 0; color: var(--muted); }
+.crm-date-days button { min-height: 34px; border: 1px solid transparent; border-radius: 8px; color: var(--ink); }
+.crm-date-days button[data-outside='true'] { color: var(--muted); }
+.crm-date-days button[data-today='true'] { border-color: var(--line-2); }
+.crm-date-days button[aria-pressed='true'] { color: var(--on-solid); background: var(--accent); }
+.crm-date-days button:disabled { opacity: .35; }
+.crm-date-nav button:hover, .crm-date-days button:not([aria-pressed='true']):enabled:hover { background: var(--soft); }
+.crm-date-clock { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 5px 0 9px; }
+.crm-date-clock label { display: grid; gap: 3px; color: var(--muted); }
+.crm-date-clock select {
+  width: 100%;
+  min-height: 38px;
+  padding-block: 0;
+  padding-inline: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background-color: #111810;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.crm-date-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.crm-date-actions .btn { min-height: 34px; padding-inline: 9px; font-size: 14px; }
+
+@media (max-width: 860px), (any-pointer: coarse) {
+  .crm-date-trigger, .crm-date-clock select, .crm-date-actions .btn { min-height: 44px; }
+  .crm-date-trigger-icon { width: 44px; }
+  .crm-date-nav { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .crm-date-nav button { width: 44px; height: 44px; }
+  .crm-date-days button { min-height: 40px; }
+}
+
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-trigger {
+  background: var(--input-bg);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-trigger:focus-visible {
+  outline-offset: -2px;
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-trigger:enabled:is(:hover, [aria-expanded='true']) {
+  background: var(--glass-hover);
+  border-color: var(--accent);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-trigger[aria-expanded='true'] > svg { color: var(--accent-2); }
+
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-popover {
+  background: var(--glass-strong);
+  border-color: var(--line-2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-nav button:hover,
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-days button:not([aria-pressed='true']):enabled:hover {
+  background: var(--glass-hover);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-days button[data-today='true']:not([aria-pressed='true']) {
+  border-color: var(--accent);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-days button[aria-pressed='true'] {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-days button:disabled {
+  background: var(--sunk);
+  opacity: 1;
+  color: var(--faint);
+  cursor: not-allowed;
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-clock select {
+  background-color: var(--input-bg);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-clock select:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+.crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-date-presets button[aria-pressed='true'] {
+  border-color: var(--bubble-edge);
+}

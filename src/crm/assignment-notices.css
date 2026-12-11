@@ -1,0 +1,43 @@
+.crm-assignment-notices { position: relative; flex: none; min-width: 0; }
+.crm-assignment-trigger { gap: 5px; min-width: 42px; min-height: 42px; }
+.crm-assignment-trigger > span { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.crm-assignment-panel {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(300px, calc(100vw - 22px));
+  max-height: min(480px, 66vh);
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-pop, 0 12px 36px #0005);
+}
+.crm-assignment-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.crm-assignment-panel ul { display: grid; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.crm-assignment-panel li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.crm-assignment-panel li > button:hover { border-color: var(--line-2); background: var(--glass-hover); }
+.crm-assignment-panel li > button > span:first-child { display: grid; }
+.crm-assignment-panel small { color: var(--muted); }
+.crm-assignment-panel > [role='alert'] { color: var(--red); }
+.crm-assignment-new { color: var(--accent-2); font-size: .82em; }
+
+@media (max-width: 580px) {
+  .crm-assignment-panel { position: fixed; inset-inline: 12px; inset-block-start: 67px; width: auto; }
+}

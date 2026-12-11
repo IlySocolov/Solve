@@ -1,0 +1,52 @@
+.crm-confirm-action {
+  --confirm-surface: #fdfdfd;
+  --confirm-text: #17191c;
+  --confirm-muted: #515860;
+  --confirm-line: #d0d6de;
+  --confirm-hover: #e9edf2;
+  --confirm-ring: #8c3700;
+  position: fixed;
+  inset: 0;
+  inline-size: min(440px, calc(100% - 32px));
+  max-block-size: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--confirm-line);
+  border-radius: 20px;
+  background: var(--confirm-surface);
+  color: var(--confirm-text);
+  box-shadow: var(--shadow-pop);
+  font: 600 15px/1.45 'Jura', 'Segoe UI', system-ui, sans-serif;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+#root:has(.crm-app[data-enterprise='service'][data-theme='dark']) .crm-confirm-action {
+  --confirm-surface: #2c2926;
+  --confirm-text: #f5f1ed;
+  --confirm-muted: #c0b7af;
+  --confirm-line: #5b524a;
+  --confirm-hover: #3a3430;
+  --confirm-ring: #ffc394;
+}
+
+.crm-confirm-action::backdrop { background: rgb(18 16 15 / 52%); }
+.crm-confirm-action-panel { padding: clamp(16px, 5vw, 23px); }
+.crm-confirm-action h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+.crm-confirm-action p { margin: 8px 0 0; color: var(--confirm-muted); }
+.crm-confirm-action-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.crm-confirm-action-buttons > button {
+  min-block-size: 40px;
+  padding: 7px 15px;
+  border: 1px solid var(--confirm-line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.crm-confirm-action-buttons > button:hover { background: var(--confirm-hover); }
+.crm-confirm-action-buttons > button:focus-visible { outline: 2px solid var(--confirm-ring); outline-offset: 3px; }
+.crm-confirm-action-buttons > [data-confirm] { color: #fff; background: #b84b00; border-color: #b84b00; }
+.crm-confirm-action-buttons > [data-confirm]:hover { background: #a44300; border-color: #a44300; }
+.crm-confirm-action-buttons > [data-danger] { background: #a3251d; border-color: #a3251d; }
+.crm-confirm-action-buttons > [data-danger]:hover { background: #8c2019; border-color: #8c2019; }

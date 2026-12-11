@@ -1,0 +1,42 @@
+.detail-lifecycle { display: grid; gap: 7px; }
+.detail-lifecycle-actions,
+.detail-lifecycle-form-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.detail-lifecycle-note { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.detail-lifecycle-actions .detail-lifecycle-cancel { color: var(--red, #b7392e); }
+
+.detail-lifecycle-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  background: var(--glass-strong, #fff);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg, 16px);
+  box-shadow: var(--shadow-pop);
+  overflow: auto;
+}
+.detail-lifecycle-dialog::backdrop { background: rgb(16 15 14 / 54%); }
+.detail-lifecycle-form { display: grid; gap: 13px; padding: clamp(14px, 4vw, 22px); }
+.detail-lifecycle-form h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+.detail-lifecycle-payment,
+.detail-lifecycle-form label { display: grid; gap: 7px; }
+.detail-lifecycle-form label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.detail-lifecycle-payment p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.detail-lifecycle-form input,
+.detail-lifecycle-form textarea,
+.detail-lifecycle-form select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 8px);
+  font: inherit;
+}
+.detail-lifecycle-form textarea { resize: vertical; }
+.detail-lifecycle-form-buttons { justify-content: flex-end; }
+@media print { .detail-lifecycle { display: none; } }

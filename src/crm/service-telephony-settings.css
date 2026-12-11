@@ -1,0 +1,241 @@
+.crm-telephony-settings .crm-telephony-inspection-form {
+  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+  align-items: end;
+}
+
+.crm-telephony-provider-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 25rem;
+  margin-bottom: 12px;
+}
+
+.crm-telephony-provider-select {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.crm-telephony-provider-select select {
+  min-width: 0;
+  min-height: 42px;
+  padding-block: 6px;
+  padding-inline-start: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background-color: var(--soft);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.crm-telephony-provider-select select:is(:focus-visible, :open) { border-color: var(--accent); }
+.crm-telephony-provider-refresh.btn {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.crm-telephony-provider-connected {
+  display: none;
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .crm-app[data-enterprise='service'] .crm-telephony-provider-select option[data-connected] { padding-inline-end: 7px; }
+  .crm-telephony-provider-select option[data-connected]::checkmark { display: none; }
+  .crm-telephony-provider-select option .crm-telephony-provider-connected {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    margin-inline-start: auto;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--green) 18%, transparent);
+    color: var(--green);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crm-telephony-provider-refresh[aria-busy='true'] svg { animation: crm-telephony-refresh 0.9s linear infinite; }
+  @keyframes crm-telephony-refresh { to { transform: rotate(360deg); } }
+}
+
+.crm-telephony-provider-help { max-width: 62rem; margin: 0 0 8px; color: var(--muted); }
+.crm-telephony-provider-docs { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.crm-telephony-provider-docs a { color: var(--accent-2); overflow-wrap: anywhere; }
+.crm-telephony-settings .crm-telephony-provider-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  max-width: 62rem;
+}
+.crm-telephony-provider-form > .crm-telephony-inspection-actions { grid-column: 1 / -1; }
+.crm-telephony-capabilities + .crm-telephony-provider-form { margin-top: 12px; }
+.crm-telephony-connection-status { margin-bottom: 12px; color: var(--muted); }
+.crm-telephony-inspection-results + .crm-telephony-inspection-results { margin-top: 16px; }
+.crm-telephony-inspection-results > h3 { margin: 0 0 6px; }
+
+.crm-telephony-webhook,
+.crm-telephony-browser-calling,
+.crm-telephony-outbound-calling {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding-block: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.crm-telephony-outbound-calling > .crm-telephony-provider-select { max-width: 25rem; }
+.crm-record-form .crm-telephony-outbound-default {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+.crm-telephony-outbound-default input[type='checkbox'] { width: 18px; min-height: 18px; accent-color: var(--accent); }
+
+.crm-telephony-settings .crm-telephony-browser-form {
+  grid-template-columns: repeat(2, minmax(0, 16rem)) max-content;
+  align-items: end;
+  margin: 0;
+}
+
+.crm-telephony-webhook :is(h3, p) { margin: 0; }
+.crm-telephony-webhook-note { color: var(--muted); }
+.crm-telephony-webhook-note a { color: var(--accent-2); }
+
+.crm-telephony-webhook-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 8px;
+  max-width: 42rem;
+}
+
+.crm-telephony-webhook-address label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.crm-telephony-webhook-address input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.crm-telephony-inspection-actions,
+.crm-telephony-connection-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crm-telephony-inspection-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+.crm-telephony-inspection-summary {
+  margin-block: 0 10px;
+  color: var(--amber);
+}
+
+.crm-telephony-inspection-summary.verified { color: var(--green); }
+.crm-telephony-inspection-summary.invalid { color: var(--red); }
+
+.crm-telephony-capabilities,
+.crm-telephony-capability-sample ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-telephony-capabilities > li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.crm-telephony-capability-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(48%, 11rem);
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crm-telephony-capability-heading .crm-badge { justify-self: start; white-space: normal; }
+
+.crm-telephony-capability-heading h3,
+.crm-telephony-capability-note { margin: 0; }
+.crm-telephony-capability-note { color: var(--muted); overflow-wrap: anywhere; }
+.crm-telephony-capability-sample summary,
+.crm-telephony-capability-fields summary { color: var(--accent-2); cursor: pointer; }
+
+.crm-telephony-capability-fields ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-telephony-capability-fields li {
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.crm-telephony-capability-sample ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin-top: 8px;
+}
+
+.crm-telephony-capability-sample dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.crm-telephony-capability-sample dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.crm-telephony-capability-sample dt { color: var(--muted); }
+.crm-telephony-capability-sample dd { margin: 0; }
+
+@media (max-width: 640px) {
+  .crm-telephony-settings :is(.crm-telephony-inspection-form, .crm-telephony-browser-form) { grid-template-columns: minmax(0, 1fr); }
+  .crm-telephony-webhook-address { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .crm-telephony-webhook-address label { width: 100%; }
+}

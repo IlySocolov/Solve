@@ -1,0 +1,26 @@
+[Unit]
+Description=SOLVE CRM backend on port %i
+After=network.target
+
+[Service]
+Type=simple
+User=solve-crm
+Group=solve-crm
+WorkingDirectory=/opt/solve/slots/%i
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/solve/solve.env
+EnvironmentFile=-/etc/solve/telephony.env
+EnvironmentFile=/etc/solve/slot-%i.env
+ExecStart=/opt/solve-node/current/bin/node /opt/solve/slots/%i/server/index.mjs
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=120s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/solve
+
+[Install]
+WantedBy=multi-user.target

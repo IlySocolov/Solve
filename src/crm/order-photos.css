@@ -1,0 +1,168 @@
+.crm-order-photos {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.crm-order-photos h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.crm-order-photo-workspace-controls {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.crm-order-photo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 9px;
+}
+
+.crm-order-photo-filters,
+.crm-order-photo-capture-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 130px) minmax(0, 230px);
+  gap: 9px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.crm-order-photo-filters select,
+.crm-order-photo-capture-fields select { width: 100%; }
+
+.crm-order-photo-controls {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+  gap: 9px;
+}
+
+.crm-order-photo-batch { display: grid; gap: 12px; }
+
+.crm-order-photo-batch-files {
+  max-height: 120px;
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.crm-order-photo-batch .crm-order-layer-actions { margin-top: 0; }
+
+.crm-order-photo-buttons,
+.crm-order-photo-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.crm-order-photo-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-order-photo-gallery > li {
+  min-width: 0;
+  border: 1px solid var(--order-line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.crm-order-photo-gallery :is(a, img) {
+  display: block;
+  width: 100%;
+}
+
+.crm-order-photo-preview { position: relative; }
+
+.crm-order-photo-unavailable {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  padding: 8px;
+  background: var(--order-control, var(--soft));
+  text-align: center;
+}
+
+.crm-order-photo-preview-loader {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--order-control, var(--soft));
+  pointer-events: none;
+}
+
+.crm-order-photo-gallery a:focus-visible {
+  outline: 2px solid var(--order-accent);
+  outline-offset: -2px;
+}
+
+.crm-order-photo-gallery img {
+  aspect-ratio: 4 / 3;
+  height: auto;
+  object-fit: cover;
+}
+
+.crm-order-photo-gallery li > div {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+  overflow-wrap: anywhere;
+}
+
+.crm-order-photo-gallery :is(span, time) {
+  color: var(--order-muted);
+  font-size: 13px;
+}
+
+.crm-order-photo-gallery .crm-order-photo-queued-status {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--amber-bg, var(--soft));
+  color: var(--amber, var(--order-text));
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.crm-order-photo-gallery [data-queued='failed'] .crm-order-photo-queued-status {
+  background: var(--red-bg, var(--soft));
+  color: var(--red, var(--order-text));
+}
+
+.crm-order-photo-gallery .crm-order-photo-queued-error { color: var(--red, var(--order-text)); }
+.crm-order-photo-remove { justify-content: center; white-space: normal; }
+
+@media screen {
+  .crm-app[data-enterprise='service'] .crm-order-dialog .crm-order-photo-gallery > li {
+    background: var(--order-section, var(--glass-strong));
+  }
+}
+
+@media (max-width: 650px) {
+  .crm-order-photo-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .crm-order-photo-buttons {
+    grid-column: 1 / -1;
+  }
+
+  .crm-order-photo-filters,
+  .crm-order-photo-capture-fields {
+    flex-basis: 100%;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  }
+}

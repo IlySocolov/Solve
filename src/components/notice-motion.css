@@ -1,0 +1,17 @@
+@keyframes crm-notice-exit {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast[data-notice-exiting],
+  .crm-error-notice[data-notice-exiting],
+  .crm-notice-popup[data-notice-exiting],
+  .crm-connection-banner[data-notice-exiting] {
+    animation: crm-notice-exit 200ms ease-out both;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-app[data-enterprise='service'] .toast { animation: none; }
+}

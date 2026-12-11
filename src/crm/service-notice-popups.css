@@ -1,0 +1,89 @@
+.crm-notice-popup-stack {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
+  z-index: 125;
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(390px, calc(100dvw - 32px));
+  max-height: min(70dvh, 570px);
+  padding: 1px;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #17191c);
+  pointer-events: none;
+}
+
+.crm-notice-popup-stack[data-website-only] {
+  width: min(340px, calc(100vw - 32px));
+  max-height: none;
+  overflow: visible;
+}
+
+@supports selector(:popover-open) {
+  .crm-notice-popup-stack:not(:popover-open) { display: none; }
+}
+
+.crm-notice-popup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border: 1px solid var(--line-2, #cdd1d6);
+  border-radius: 12px;
+  background: var(--glass-strong, #fdfdfd);
+  color: inherit;
+  pointer-events: auto;
+}
+
+.crm-notice-popup-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crm-notice-popup-content .crm-notification-row { gap: 8px; padding: 10px 8px 10px 10px; }
+
+.crm-notice-popup-content .crm-notification-copy > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.crm-notice-popup-content .crm-notification-row[data-compact] {
+  align-items: center;
+  min-height: 52px;
+  padding-block: 8px;
+  background: transparent;
+}
+.crm-notice-popup-content .crm-notification-row[data-compact]:hover { background: var(--glass-hover); }
+.crm-notice-popup-content .crm-notification-row[data-compact] .crm-notification-copy { gap: 2px; }
+.crm-notice-popup-content .crm-notification-row[data-compact] .crm-notification-copy > :is(strong, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crm-notice-popup-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 5px 5px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted, #515860);
+  background: transparent;
+  cursor: pointer;
+}
+
+.crm-notice-popup-close:hover {
+  color: var(--ink, #17191c);
+  background: var(--glass-hover, #eceef2);
+}
+
+.crm-notice-popup-close:focus-visible { outline: 2px solid var(--accent, #b84b00); outline-offset: -2px; }

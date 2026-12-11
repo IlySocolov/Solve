@@ -1,0 +1,233 @@
+@media screen {
+  :root {
+    --solve-workspace-dark: radial-gradient(ellipse at 82% 90%, rgb(105 53 25 / 32%), transparent 59%),
+      linear-gradient(145deg, #1c1c1b, #232221 56%, #1b1917);
+  }
+  html:has(:is(.crm-app[data-enterprise], .tc-portal)[data-theme='light']) { background: #e7ebf2; color-scheme: light; }
+  html:has(.crm-app[data-enterprise][data-theme='dark']) { background: #1c1c1b; color-scheme: dark; }
+
+  .crm-app[data-enterprise][data-theme],
+  .tc-page, .tc-workspace-dock {
+    --crm-notice-top: max(16px, env(safe-area-inset-top));
+    --crm-notice-right: max(16px, env(safe-area-inset-right));
+    --solve-brand: #cd5700;
+    --solve-primary: #b84b00;
+    --solve-primary-hover: #a44300;
+    --solve-primary-pressed: #8a3700;
+  }
+
+  .crm-app[data-enterprise][data-theme='light'], .tc-portal[data-theme='light'] {
+    --ink: #17191c;
+    --crm-focus-ring: var(--ink);
+    --ink-2: #272b30;
+    --muted: #515860;
+    --faint: #58616a;
+    --card: linear-gradient(145deg, rgb(255 255 255 / 94%), rgb(255 255 255 / 80%));
+    --soft: rgb(255 255 255 / 76%);
+    --soft-2: #ebeef3;
+    --sunk: rgb(47 58 70 / 6%);
+    --sunk-2: rgb(47 58 70 / 12%);
+    --line: #d0d6de;
+    --line-2: #a0a7af;
+    --edge: rgb(255 255 255 / 92%);
+    --edge-strong: rgb(83 93 107 / 26%);
+    --glass: var(--card);
+    --glass-2: #f5f6f8;
+    --glass-strong: #fdfdfd;
+    --glass-tint: linear-gradient(145deg, rgb(255 255 255 / 94%), rgb(249 250 252 / 78%));
+    --glass-glow: inset 0 1px 0 #fff;
+    --glass-hover: #e9edf2;
+    --accent: var(--solve-primary);
+    --accent-2: #8c3700;
+    --accent-deep: #763000;
+    --accent-soft: #fae9dc;
+    --green: #225b3e;
+    --green-bg: #e4f2e9;
+    --red: #a3251d;
+    --red-bg: #fbe7e5;
+    --amber: #75460c;
+    --amber-bg: #fcecd2;
+    --blue: #285385;
+    --blue-bg: #e7efff;
+    --solid: var(--solve-primary);
+    --on-solid: #fff;
+    --bubble: linear-gradient(135deg, #fcf0e6, #f7e3d2);
+    --bubble-edge: #e9c6ac;
+    --bubble-shadow: inset 0 1px 0 #fff;
+    --input-bg: #fafbfc;
+    --service-header: rgb(248 249 251 / 68%);
+    --light-access: radial-gradient(ellipse at 75% 83%, #ebd8c7, transparent 58%),
+      linear-gradient(130deg, #e7ebf2, #f2f4f7 52%, #e9edf3);
+    --service-workspace: radial-gradient(ellipse at 86% 89%, rgb(232 194 164 / 34%), transparent 60%),
+      linear-gradient(138deg, #e7ebf2, #f2f4f7 51%, #e9edf3);
+    --service-gear-opacity: .08;
+    --service-table: rgb(253 253 253 / 96%);
+    --service-disabled: #e6e9ed;
+    --crm-chevron-down-fallback: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23515860' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --shadow-card: inset 0 1px 0 #fff, 0 16px 32px -26px rgb(49 39 32 / 47%);
+    --shadow-pop: 0 17px 39px -17px rgb(45 42 39 / 35%);
+    --r-lg: 28px;
+    --r-md: 10px;
+    color: var(--ink);
+    color-scheme: light;
+  }
+
+  .crm-app[data-enterprise][data-theme='dark'],
+  .tc-page, .tc-workspace-dock,
+  .wash-staff-shell .wash-app-update {
+    --ink: #f5f1ed;
+    --muted: #c0b7af;
+    --sunk: rgb(10 9 8 / 31%);
+    --line-2: rgb(235 223 211 / 25%);
+    --glass-strong: #2c2926;
+    --accent: #ffad70;
+  }
+
+  .crm-app[data-enterprise][data-theme='dark'],
+  .tc-page, .tc-workspace-dock {
+    --ink-2: #eae3db;
+    --faint: #a8a099;
+    --card: linear-gradient(145deg, rgb(45 43 41 / 95%), rgb(33 32 31 / 91%));
+    --soft: rgb(248 241 232 / 7%);
+    --soft-2: rgb(248 241 232 / 12%);
+    --sunk-2: rgb(10 9 8 / 48%);
+    --line: rgb(235 223 211 / 14%);
+    --edge: rgb(250 237 224 / 15%);
+    --edge-strong: rgb(250 237 224 / 28%);
+    --glass: var(--card);
+    --glass-2: #292624;
+    --glass-tint: linear-gradient(145deg, #35312d, #252322);
+    --glass-glow: inset 0 1px 0 rgb(250 237 224 / 12%);
+    --glass-hover: #3a3430;
+    --accent-2: #ffc394;
+    --accent-deep: #f59d62;
+    --accent-soft: rgb(236 134 65 / 19%);
+    --solid: var(--solve-primary);
+    --on-solid: #fff;
+    --bubble: linear-gradient(145deg, #493526, #392b23);
+    --bubble-edge: #6b4a34;
+    --bubble-shadow: inset 0 1px 0 rgb(250 237 224 / 12%);
+    --input-bg: #282624;
+    --service-header: rgb(29 27 26 / 86%);
+    --service-workspace: var(--solve-workspace-dark);
+    --service-gear-opacity: .09;
+    --service-table: #252322;
+  }
+
+  .crm-app[data-enterprise='wash'][data-theme='dark'] { color: var(--ink); }
+
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) ::selection { background: var(--accent-soft); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toasts {
+    top: var(--crm-notice-top);
+    right: var(--crm-notice-right);
+    bottom: auto;
+  }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toasts[popover] {
+    left: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toasts[popover]:not(:popover-open) { display: none; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toast {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--glass-strong);
+    color: var(--ink);
+  }
+  .crm-app[data-enterprise='service'] .toast { align-items: center; }
+  .crm-app[data-enterprise='service'] .toast > div { overflow-wrap: anywhere; }
+  .crm-app[data-enterprise='service'] .toast > button { flex-shrink: 0; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toast p { color: var(--muted); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toast > button { color: var(--muted); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toast > button:hover { background: var(--sunk); color: var(--ink); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .toast.good .toast-icon { background: var(--green-bg); color: var(--green); }
+  .crm-app[data-enterprise][data-theme] .crm-window::before { background: var(--service-workspace); }
+  .crm-app[data-enterprise][data-theme] .crm-window::after { display: none; }
+  .crm-app[data-enterprise][data-theme] .crm-window:has(.crm-main[data-view='shift'])::after {
+    display: block;
+    background: url('/brand/solve-icon.svg') 78% 86% / min(66vw, 740px) auto no-repeat;
+    mix-blend-mode: normal;
+    opacity: var(--service-gear-opacity);
+  }
+
+  .crm-app[data-enterprise][data-theme='light'] .crm-window::before { box-shadow: inset 0 1px 0 #fff; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-access { background: var(--light-access); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-access-card input { background: var(--input-bg); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-service-topbar { box-shadow: 0 5px 17px -13px #42495178; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] :is(.hero h1, .hero-eyebrow, .hero-sub, .card-title, .stack-top, .stack-tag) { color: var(--ink); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .hero h1 { text-shadow: none; }
+  .crm-app[data-enterprise='wash'] .wash-page-surface {
+    --wash-page-panel-gap: 16px;
+    --wash-page-title-size: clamp(26px, 2.7vw, 32px);
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface > :is(.wash-workspace-shift, .wash-booking, .crm-inventory, .crm-wash-settings) {
+    row-gap: var(--wash-page-panel-gap);
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface > .hero {
+    margin-block-end: var(--wash-page-panel-gap);
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface .hero > .hero-copy {
+    padding-block-end: 0;
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface :is(.hero, .wash-workspace-heading, .wash-booking-heading, .crm-wash-settings-heading) {
+    padding: var(--wash-page-title-top, 22px) var(--wash-page-title-inset, 4px) 0;
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface :is(.hero, .wash-workspace-heading, .wash-booking-heading, .crm-wash-settings-heading) h1 {
+    margin: 0;
+    font-size: var(--wash-page-title-size);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -.04em;
+    color: var(--ink);
+  }
+  .crm-app[data-enterprise='wash'] .wash-page-surface .hero h1 .word { animation: none; }
+  @media (max-width: 560px), (max-height: 500px) and (pointer: coarse) {
+    .crm-app[data-enterprise='wash'] .wash-page-surface {
+      --wash-page-title-top: 8px;
+      --wash-page-title-inset: 0px;
+    }
+  }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-panel-heading h2 { font-size: clamp(18px, 1.55vw, 22px); }
+
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .btn.solid:hover { background: var(--solve-primary-hover); color: var(--on-solid); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .btn.solid:active { background: var(--solve-primary-pressed); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] :is(.btn.ghost, .btn.outline) { color: var(--ink); border-color: var(--line-2); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .btn.ghost::before { border-color: var(--line-2); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .btn.solid:disabled {
+    background: var(--service-disabled);
+    color: var(--muted);
+    opacity: 1;
+    box-shadow: none;
+  }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] :where(button, a):focus-visible { outline-color: var(--crm-focus-ring); }
+
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) :is(.crm-order-table-wrap, .crm-inventory-table-scroll) { background: var(--service-table); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) :is(.crm-order-table thead, .crm-inventory-table thead th) { background: var(--soft-2); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-order-table .crm-badge { font-size: 12px; font-weight: 650; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-order-table .crm-badge::before { content: '◆'; font-size: .65em; margin-inline-end: 5px; vertical-align: 1px; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] :is(.crm-main[data-view='orders'] .crm-panel, .crm-inventory-panel) { background: var(--service-table); }
+
+  .crm-app:is([data-enterprise='service'], [data-solve-wash]) .service-booking-cell[data-status='in_progress'] {
+    --booking-status-color: var(--accent-2);
+    --booking-block-border: var(--bubble-edge);
+    --booking-block-bg: var(--accent-soft);
+  }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .service-booking-cell[data-status='scheduled'] { --booking-block-bg: var(--blue-bg); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .service-booking-cell:is([data-status='queued'], [data-status='waiting']) { --booking-block-bg: var(--amber-bg); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .service-booking-post { background: var(--soft-2); }
+
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-vehicle-options { background: var(--glass-strong); }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-order-unpaid { border-color: #e6b9b5; }
+  .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] .crm-order-unpaid:hover { background: #f7dedb; }
+
+  @media (max-width: 690px) {
+    .crm-app:is([data-enterprise='service'], [data-solve-wash])[data-theme='light'] { --r-lg: 19px; --service-gear-opacity: .09; }
+    .crm-app:is([data-enterprise='service'], [data-solve-wash]) .crm-window:has(.crm-main[data-view='shift'])::after {
+      background-position: calc(100% + 76px) 83%;
+      background-size: clamp(220px, 67vw, 360px) auto;
+    }
+  }
+}

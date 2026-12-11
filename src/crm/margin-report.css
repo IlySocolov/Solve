@@ -1,0 +1,96 @@
+.crm-finance-grid > .crm-margin-report { grid-column: 1 / -1; }
+
+.crm-margin-report > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--ink);
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+
+.crm-margin-report > summary::-webkit-details-marker { display: none; }
+.crm-margin-report > summary svg { color: var(--muted); }
+.crm-margin-report[open] > summary svg { rotate: 180deg; }
+.crm-margin-report-content { display: grid; gap: 10px; margin-top: 10px; }
+
+.crm-margin-report-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  scrollbar-width: thin;
+}
+
+.crm-margin-report-table {
+  width: 100%;
+  min-width: 430px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-margin-report-table :is(th, td) {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.crm-margin-report-table th:first-child { text-align: start; }
+.crm-margin-report-table thead { background: var(--sunk); color: var(--ink-2); }
+.crm-margin-report-table tbody tr:last-child > * { border-bottom: 0; font-weight: 700; }
+.crm-margin-report-table .crm-margin-report-loss { color: var(--red); }
+
+.crm-margin-report-note {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--amber);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.crm-margin-report-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+}
+
+.crm-margin-report-amounts > div { display: flex; flex-wrap: wrap; gap: 3px 5px; }
+.crm-margin-report-amounts dt { color: var(--muted); }
+.crm-margin-report-amounts dd { font-weight: 650; }
+.crm-margin-report-work-costs { font-size: 14px; }
+
+@media (max-width: 560px) {
+  .crm-margin-report-table { display: block; min-width: 0; }
+
+  .crm-margin-report-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .crm-margin-report-table :is(tbody, tr) { display: grid; }
+  .crm-margin-report-table tbody tr + tr { border-top: 1px solid var(--line-2); }
+  .crm-margin-report-table tbody :is(th, td) { min-width: 0; border: 0; white-space: normal; }
+  .crm-margin-report-table tbody th { background: var(--sunk); }
+  .crm-margin-report-table tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .crm-margin-report-table tbody td::before {
+    content: attr(data-group);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: start;
+  }
+}

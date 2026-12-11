@@ -1,0 +1,53 @@
+.tc-team-schedule { min-inline-size: 0; }
+.tc-team-schedule-header { gap: 16px; }
+.tc-team-schedule-branch { flex: 0 1 270px; min-inline-size: 0; }
+.tc-team-schedule-heading { display: grid; min-inline-size: 0; gap: 5px; }
+.tc-team-schedule-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-block-start: 18px;
+}
+.tc-team-schedule-layout > * { min-inline-size: 0; }
+.tc-team-schedule-month { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 8px; }
+.tc-team-schedule-month strong { flex: 1 1 8rem; text-align: center; }
+.tc-team-schedule-month .tc-button { inline-size: 40px; padding: 8px; }
+.tc-team-schedule-shifts { display: grid; margin: 0; padding: 0; list-style: none; }
+.tc-team-schedule-row { display: grid; gap: 9px; padding: 12px 0; border-top: 1px solid var(--tc-line); overflow-wrap: anywhere; }
+.tc-team-schedule-row-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.tc-team-schedule-row-title .tc-status { font-size: 12px; padding: 4px 8px; white-space: normal; }
+.tc-team-schedule-status-worked { color: var(--green); background: var(--green-bg); }
+.tc-team-schedule-times, .tc-team-schedule-accrual { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tc-team-schedule-note { margin: 0; white-space: pre-wrap; }
+.tc-team-schedule-row .tc-actions { gap: 6px; }
+.tc-page .tc-team-schedule-row .tc-button { min-height: 36px; padding: 6px 10px; }
+.tc-team-schedule-editor {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--tc-line);
+  border-radius: 12px;
+  padding: clamp(12px, 2vw, 18px);
+  overflow-wrap: anywhere;
+}
+.tc-team-schedule-editor h3 { margin: 0; font-size: 16px; }
+.tc-team-schedule-editor .tc-form { display: grid; gap: 12px; max-inline-size: none; margin: 0; justify-items: stretch; }
+.tc-team-schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.tc-team-schedule-fields > * { min-inline-size: 0; }
+.tc-team-schedule-weekdays { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.tc-team-schedule-weekdays legend { margin-block-end: 7px; font-size: 14px; font-weight: 700; }
+.tc-team-schedule-weekdays > div, .tc-team-schedule .tc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-team-schedule-weekdays .tc-check { display: flex; align-items: center; min-height: 32px; }
+.tc-team-schedule-info { margin: 0; }
+.tc-team-schedule-timezone { font-size: 13px; }
+.tc-team-schedule-empty { margin: 0; padding: 14px 0; }
+.tc-team-schedule input:is([type='date'], [type='time']) { min-inline-size: 0; max-inline-size: 100%; }
+@media (max-width: 760px) {
+  .tc-team-schedule-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .tc-team-schedule-editor { order: -1; }
+  .tc-team-schedule-branch { flex-basis: min(100%, 270px); }
+  .tc-team-schedule input:not([type='checkbox']), .tc-team-schedule textarea { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .tc-team-schedule-fields { grid-template-columns: minmax(0, 1fr); }
+}

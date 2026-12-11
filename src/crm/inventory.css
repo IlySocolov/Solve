@@ -1,0 +1,226 @@
+.crm-inventory {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.crm-inventory .hero-actions { gap: 8px; }
+.crm-inventory[data-inventory-enterprise='wash'] > .hero {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block-end: 0;
+}
+.crm-inventory[data-inventory-enterprise='wash'] .crm-inventory-movement-table { min-width: 940px; }
+@container crm-inventory-list (max-width: 940px) {
+  .crm-inventory[data-inventory-enterprise='wash'] .crm-inventory-movement-table { min-width: 0; }
+}
+
+.crm-inventory-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.crm-inventory-toolbar,
+.crm-inventory-operations,
+.crm-inventory-filters,
+.crm-inventory-warehouse-filter {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.crm-inventory-toolbar { justify-content: space-between; }
+.crm-inventory-filters > .crm-search { flex: 1 1 240px; }
+.crm-inventory-warehouse-filter { flex-wrap: nowrap; }
+.crm-inventory-filters .crm-select { min-width: min(172px, 100%); max-width: 100%; }
+.crm-inventory-warehouse-filter .crm-select { min-width: min(148px, 68vw); }
+.crm-inventory :is(.crm-select, .crm-search) { max-width: 100%; }
+
+:is(.crm-inventory, .crm-inventory-form) .crm-select select {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crm-inventory-panel button.crm-inventory-icon {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  flex: 0 0 auto;
+}
+.crm-inventory-panel .crm-inventory-warehouse-filter button.crm-inventory-icon {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+.crm-inventory-table-scroll {
+  position: relative;
+  container: crm-inventory-list / inline-size;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
+.crm-inventory-table {
+  width: 100%;
+  min-width: 690px;
+  border-collapse: collapse;
+}
+
+.crm-inventory-movement-table { min-width: 875px; }
+
+.crm-inventory-table :is(th, td) {
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.crm-inventory-table thead th {
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.crm-inventory-table tbody tr:last-child > * { border-block-end: 0; }
+.crm-inventory-table tbody tr:hover { background: var(--sunk); }
+.crm-inventory-table tbody th { min-width: 120px; font-weight: 650; }
+.crm-inventory-table .crm-inventory-number { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.crm-inventory-quantity-unit { color: var(--muted); font-size: .9em; }
+.crm-inventory-date { white-space: nowrap; }
+.crm-inventory-table small { display: block; color: var(--muted); }
+.crm-inventory-movement-note { min-width: 130px; }
+.crm-inventory-movement-note > * { display: block; white-space: pre-wrap; }
+.crm-inventory-order-link {
+  color: var(--accent-2);
+  font-weight: 650;
+  text-align: start;
+}
+
+.crm-inventory-transfer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.crm-inventory-transfer svg { flex: 0 0 auto; }
+
+@container crm-inventory-list (max-width: 900px) {
+  .crm-inventory-table { display: block; min-width: 0; }
+  .crm-inventory-table thead {
+    position: absolute;
+    inset: 0 auto auto 0;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .crm-inventory-table tbody { display: grid; }
+  .crm-inventory-table tbody tr {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px 12px;
+    padding: 12px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .crm-inventory-table tbody tr:last-child { border-block-end: 0; }
+  .crm-inventory-table tbody :is(td, th, .crm-inventory-number) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    white-space: normal;
+  }
+  .crm-inventory-table tbody [data-label]::before {
+    display: block;
+    margin-block-end: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 550;
+    content: attr(data-label);
+  }
+  .crm-inventory-table tbody :is(th, .crm-inventory-movement-note) { grid-column: 1 / -1; }
+  .crm-inventory-table tbody .crm-badge { white-space: normal; }
+  .crm-inventory-stock-table tr:has(.crm-inventory-table-actions) > th {
+    min-height: 36px;
+    padding-inline-end: 44px;
+  }
+  .crm-inventory-table tbody .crm-inventory-table-actions {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+  }
+}
+
+@container crm-inventory-list (min-width: 560px) and (max-width: 900px) {
+  .crm-inventory-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.crm-inventory-dialog { width: min(570px, calc(100% - 24px)); }
+.crm-inventory-form { display: grid; gap: 13px; }
+
+.crm-inventory-form fieldset {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.crm-inventory-form label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.crm-inventory-field-wide { grid-column: 1 / -1; }
+.crm-inventory-form small { color: var(--muted); }
+
+.crm-inventory-form :is(input, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  background: var(--input-bg, var(--sunk));
+  color: var(--ink);
+  font: inherit;
+}
+
+.crm-inventory-form textarea { resize: vertical; }
+.crm-inventory-form :is(input, textarea):focus:not(:focus-visible) { border-color: var(--accent); }
+
+.crm-inventory-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .crm-inventory-operations { width: 100%; }
+  .crm-inventory-operations .btn { padding-inline: 9px; }
+  .crm-inventory-filters > .crm-search { flex-basis: 100%; }
+  .crm-inventory-form fieldset { grid-template-columns: minmax(0, 1fr); }
+}

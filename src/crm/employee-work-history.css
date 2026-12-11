@@ -1,0 +1,55 @@
+.crm-employee-work-history { display: grid; gap: 14px; container: employee-work-history / inline-size; }
+.crm-employee-work-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.crm-employee-work-filters > * { display: grid; gap: 4px; min-width: 0; max-width: 100%; color: var(--muted); }
+.crm-employee-work-filters select { max-width: 100%; }
+.crm-employee-work-total { margin-inline-start: auto; }
+.crm-employee-work-total strong { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.crm-employee-work-table { overflow: auto; background: var(--service-table, var(--glass-strong)); }
+.crm-employee-work-table table { width: 100%; min-width: 640px; border-collapse: collapse; text-align: start; }
+.crm-employee-work-table :is(th, td) { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.crm-employee-work-table th { text-align: start; color: var(--muted); }
+.crm-employee-work-table td { overflow-wrap: anywhere; }
+.crm-employee-work-table thead th { background: var(--soft-2); }
+.crm-employee-work-table :is(td, th):last-child { text-align: end; }
+.crm-employee-work-cell-label { display: none; }
+
+@container employee-work-history (max-width: 680px) {
+  .crm-employee-work-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crm-employee-work-filters > :is(label, .crm-employee-work-total) { grid-column: 1 / -1; }
+  .crm-employee-work-filters select { width: 100%; min-width: 0; }
+  .crm-employee-work-total { margin-inline-start: 0; }
+
+  .crm-employee-work-table { padding-block: 4px; }
+  .crm-employee-work-table table { display: block; min-width: 0; }
+  .crm-employee-work-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .crm-employee-work-table tbody { display: block; }
+  .crm-employee-work-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 12px;
+    padding-block: 10px;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .crm-employee-work-table tbody tr:last-child { border-block-end: 0; }
+  .crm-employee-work-table td {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .crm-employee-work-table td:is(:nth-child(3), :nth-child(4), [colspan]) { grid-column: 1 / -1; }
+  .crm-employee-work-table td[colspan] { text-align: start; }
+  .crm-employee-work-cell-label { display: block; color: var(--muted); font-size: 12px; }
+}
