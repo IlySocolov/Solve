@@ -36,6 +36,7 @@ function numberValue(value) {
 }
 
 const formatMoney = (value) => numberValue(value) === null ? '' : money(Number(value))
+const visitToken = (value) => value && <span className="wash-record-token">{value}</span>
 
 function visitWhen(order, today) {
   const start = timeOf(visitTime(order))
@@ -85,8 +86,8 @@ function ClientMetrics({ visits, today }) {
     <div className="wash-client-metrics wash-client-page-metrics">
       <div><small>Всего моек</small><strong>{washed.length}</strong></div>
       <div><small>Последний визит</small><strong title={formatDate(lastVisit) || undefined}>{recency}</strong></div>
-      {visits.length > 0 && <div><small>За всё время</small><strong>{money(total)}</strong></div>}
-      {Number.isFinite(average) && <div><small>Средний чек</small><strong>{money(average)}</strong></div>}
+      {visits.length > 0 && <div><small>За всё время</small><strong className="wash-record-token">{money(total)}</strong></div>}
+      {Number.isFinite(average) && <div><small>Средний чек</small><strong className="wash-record-token">{money(average)}</strong></div>}
     </div>
     <section className="wash-client-favorites" aria-label="Частые услуги">
       <h3>Частые услуги</h3>
@@ -113,15 +114,17 @@ function VisitItems({ items, employeeId, employees, stock = false }) {
       const worker = names.get(item.employeeId === undefined ? employeeId : item.employeeId)
       const subtotal = price !== null && quantity > 0 ? washLineCents(item) : null
       const count = quantity > 0 ? quantity + ' ' + (item.stockUnit || 'шт.') : ''
-      const unit = price !== null && quantity > 1 ? money(price) + ' за ед.' : ''
+      const unit = price !== null && quantity > 1 ? <>{visitToken(money(price))} за ед.</> : ''
       const duration = !stock && minutes !== null && minutes >= 0 && quantity > 0 ? formatWashDuration(minutes * quantity) : ''
-      const summary = [count, unit, duration, lineApprovals[item.approval]].filter(Boolean).join(' · ')
+      const summary = [['count', count], ['price', unit], ['duration', duration], ['approval', lineApprovals[item.approval]]]
+        .filter(([, value]) => value)
       return <li key={item.id ?? item.serviceId ?? index} className="wash-visit-item">
-        <div><strong>{item.name || 'Услуга'}</strong>{summary && <small>{summary}</small>}
+        <div><strong>{item.name || 'Услуга'}</strong>
+          {summary.length > 0 && <small>{summary.map(([key, value], index) => <span key={key}>{index > 0 && ' · '}{value}</span>)}</small>}
           {worker && <small>{worker}</small>}
           {item.washDiscount && <small><VisitDiscount discount={item.washDiscount} /></small>}
         </div>
-        {subtotal !== null && <strong>{money((subtotal - washDiscountCents(subtotal, item.washDiscount)) / 100)}</strong>}
+        {subtotal !== null && <strong className="wash-record-token">{money((subtotal - washDiscountCents(subtotal, item.washDiscount)) / 100)}</strong>}
       </li>
     })}</ul> : <p className="wash-visit-empty">Услуги не указаны.</p>}
   </section>
@@ -137,7 +140,7 @@ function VisitPayments({ order, priced }) {
   const totals = [['Итого', formatMoney(total)], ['Оплачено', formatMoney(paid)]]
   const discountFacts = [
     ['Скидка на заказ', order.washDiscount && <VisitDiscount discount={order.washDiscount} />],
-    ['Сумма скидки', numberValue(order.discount) > 0 && formatMoney(order.discount)],
+    ['Сумма скидки', numberValue(order.discount) > 0 && visitToken(formatMoney(order.discount))],
   ]
   if (settlement) totals.push([settlement[0], money(settlement[1])])
   const operations = [...payments.map((entry) => ({ entry, refund: false })), ...refunds.map((entry) => ({ entry, refund: true }))]
@@ -152,7 +155,7 @@ function VisitPayments({ order, priced }) {
       const amount = numberValue(entry.amount)
       return <li key={entry.id ?? index} className="wash-visit-item">
         <div><strong>{label}</strong>{info && <small>{info}</small>}</div>
-        {amount !== null && <strong>{money(refund ? -amount : amount)}</strong>}
+        {amount !== null && <strong className="wash-record-token">{money(refund ? -amount : amount)}</strong>}
       </li>
     })}</ul> : <p className="wash-visit-empty">Нет записей об оплате.</p>}
   </section>
@@ -177,8 +180,8 @@ function WashVisitDetail({ id, order, state, onBack, onOpenOrder, detailTitle })
     ['От начала до готовности', elapsed > 0 ? formatWashDuration(elapsed) : ''],
   ].filter(([, value]) => value)
   const details = [
-    ['Клиент', order.clientName], ['Телефон', order.phone], ['Автомобиль', order.vehicle],
-    ['Класс', category ? vehicleCategoryLabel(category) : ''], ['Госномер', order.plate],
+    ['Клиент', order.clientName], ['Телефон', visitToken(order.phone)], ['Автомобиль', order.vehicle],
+    ['Класс', category ? vehicleCategoryLabel(category) : ''], ['Госномер', visitToken(order.plate)],
     ['Бокс', namedBay?.name], ['Исполнители', washOrderEmployeeNames(order, employees)],
   ]
   const priced = items.length > 0 || numberValue(order.total) > 0 || numberValue(order.paid) > 0
@@ -270,7 +273,11 @@ export default function WashClientHistory({ client, state, category, visits = em
   const detailTrigger = useRef(null)
   const activeId = visits.find(({ id }) => id === selectedId)?.id
   const clientTitle = client.name || client.vehicle || client.plate || 'Клиент'
-  const profile = [client.vehicle !== clientTitle && client.vehicle, client.phone, category && vehicleCategoryLabel(category)].filter(Boolean)
+  const profile = [
+    ['vehicle', client.vehicle !== clientTitle && client.vehicle],
+    ['phone', visitToken(client.phone)],
+    ['category', category && vehicleCategoryLabel(category)],
+  ].filter(([, value]) => value)
 
   useEffect(() => {
     const timer = setInterval(() => setToday(moscowDate()), 60_000)
@@ -308,8 +315,8 @@ export default function WashClientHistory({ client, state, category, visits = em
         <h1>{clientTitle}</h1>
         {client.plate && client.plate !== clientTitle && <span className="crm-plate">{client.plate}</span>}
       </div>
-      {profile.length > 0 && <p>{profile.join(' · ')}</p>}
-      {client.vin && <p>VIN {client.vin}</p>}
+      {profile.length > 0 && <p>{profile.map(([key, value], index) => <span key={key}>{index > 0 && ' · '}{value}</span>)}</p>}
+      {client.vin && <p>VIN {visitToken(client.vin)}</p>}
       {client.note && <p className="wash-client-page-note"><strong>Комментарий</strong><span>{client.note}</span></p>}
       <ClientMetrics visits={visits} today={today} />
     </section>
@@ -325,7 +332,7 @@ export default function WashClientHistory({ client, state, category, visits = em
             onClick={(event) => { detailTrigger.current = event.currentTarget; setSelectedId(open ? null : order.id) }}>
             <span>{when ? <time dateTime={when.iso}>{when.date}</time> : 'Дата неизвестна'}</span>
             <span>{when?.clock}</span>
-            <strong>{sum}</strong>
+            <strong className="wash-record-token">{sum}</strong>
             <WashVisitStatus order={order} />
             {order.number != null && <span className="sr-only">Заказ № {order.number}</span>}
           </button>

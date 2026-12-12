@@ -28,8 +28,8 @@ function numberLabel(value) {
   return value == null || value === '' ? '—' : '№ ' + value
 }
 
-function column(label, pdfWidth, numeric = false) {
-  return { label, pdfWidth, numeric }
+function column(label, pdfWidth, type) {
+  return { label, pdfWidth, numeric: type === 'amount', keepTogether: type === 'token' }
 }
 
 function reportCell(text, detail) {
@@ -59,8 +59,8 @@ export function getWashFinanceReportContent(model) {
       {
         title: 'Операции за период',
         columns: [
-          column('Дата и время', 100), column('Операция', 65), column('Назначение', '*'),
-          column('Оплата', 78), column('Сумма', 83, true),
+          column('Дата и время', 100, 'token'), column('Операция', 65, 'token'), column('Назначение', '*'),
+          column('Оплата', 78, 'token'), column('Сумма', 83, 'amount'),
         ],
         rows: operations.map((entry) =>
           textRow(dateTime(entry.createdAt), entry.kind, entry.detail, entry.method, money(entry.amount))),
@@ -69,8 +69,8 @@ export function getWashFinanceReportContent(model) {
       {
         title: 'Заказы за период',
         columns: [
-          column('Заказ / дата', 100), column('Автомобиль', '*'), column('Статус', 72),
-          column('Стоимость', 83, true), column('Поступило', 83, true),
+          column('Заказ / дата', 100, 'token'), column('Автомобиль', '*'), column('Статус', 72, 'token'),
+          column('Стоимость', 83, 'amount'), column('Поступило', 83, 'amount'),
         ],
         rows: model.orders.map((order) => [
           reportCell(numberLabel(order.number), order.createdAt ? dateTime(order.createdAt) : ''),
@@ -82,8 +82,8 @@ export function getWashFinanceReportContent(model) {
       {
         title: 'Проданные товары',
         columns: [
-          column('Дата продажи', 100), column('Продажа', 66), column('Товар', '*'),
-          column('Количество', 74), column('Сумма', 83, true),
+          column('Дата продажи', 100, 'token'), column('Продажа', 66, 'token'), column('Товар', '*'),
+          column('Количество', 74, 'token'), column('Сумма', 83, 'amount'),
         ],
         rows: (model.soldGoods ?? []).map(({ soldAt, orderNumber, name, quantity, unit, amount }) =>
           textRow(dateTime(soldAt), numberLabel(orderNumber), name, quantityFormat.format(quantity) + ' ' + unit, money(amount))),
@@ -91,7 +91,7 @@ export function getWashFinanceReportContent(model) {
       },
       {
         title: 'Зарплаты сотрудников',
-        columns: [column('Сотрудник', '*'), column('Сумма', 105, true)],
+        columns: [column('Сотрудник', '*'), column('Сумма', 105, 'amount')],
         rows: model.salaries.map(({ name, amount }) => textRow(name, money(amount))),
         empty: 'За выбранный период начислений нет.',
         total: { label: 'Итого начислено', amount: money(model.salaryTotal) },
@@ -99,8 +99,8 @@ export function getWashFinanceReportContent(model) {
       {
         title: 'Детали начислений',
         columns: [
-          column('Сотрудник', 120), column('Дата и время', 100), column('Заказ', 60),
-          column('Основание', '*'), column('Сумма', 83, true),
+          column('Сотрудник', 120), column('Дата и время', 100, 'token'), column('Заказ', 60, 'token'),
+          column('Основание', '*'), column('Сумма', 83, 'amount'),
         ],
         rows: model.accruals.map((entry) =>
           textRow(entry.name, dateTime(entry.stamp), numberLabel(entry.orderNumber), entry.description, money(entry.amount))),
@@ -108,7 +108,7 @@ export function getWashFinanceReportContent(model) {
       },
       {
         title: 'Поступления по каналам',
-        columns: [column('Способ оплаты', '*'), column('Платежи', 105, true), column('Сумма', 105, true)],
+        columns: [column('Способ оплаты', '*'), column('Платежи', 105, 'amount'), column('Сумма', 105, 'amount')],
         rows: model.channels.map(({ name, count, amount }) => textRow(name, String(count), money(amount))),
         empty: 'За выбранный период поступлений нет.',
         total: { label: 'Итого поступило', amount: money(model.received) },

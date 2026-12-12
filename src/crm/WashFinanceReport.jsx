@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import Icon from '../components/Icon.jsx'
+import { washFinanceValueStyle } from './wash-finance-display.js'
 import { getWashFinanceReportContent } from './wash-finance-report-content.js'
 import './finance-report.css'
 import './wash-finance-report.css'
+
+function reportColumnClass({ numeric, keepTogether }) {
+  if (numeric) return 'wash-finance-report-amount'
+  if (keepTogether) return 'wash-finance-report-token'
+}
 
 function ReportTable({ section }) {
   const { title, columns, rows, empty, total } = section
@@ -11,13 +17,13 @@ function ReportTable({ section }) {
       <h3>{title}</h3>
       <div className="wash-finance-report-table crm-finance-report-operations" tabIndex={0} role="region" aria-label={'Таблица · ' + title}>
         <table>
-          <thead><tr>{columns.map(({ label, numeric }) =>
-            <th key={label} scope="col" className={numeric ? 'wash-finance-report-amount' : undefined}>{label}</th>)}</tr></thead>
+          <thead><tr>{columns.map((column) =>
+            <th key={column.label} scope="col" className={reportColumnClass(column)}>{column.label}</th>)}</tr></thead>
           <tbody>
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex}>
                 {row.map(({ text, detail }, index) => (
-                  <td key={index} className={columns[index].numeric ? 'wash-finance-report-amount' : undefined}>
+                  <td key={index} className={reportColumnClass(columns[index])}>
                     {text}{detail && <small>{detail}</small>}
                   </td>
                 ))}
@@ -67,7 +73,7 @@ export default function WashFinanceReport({ model, onClose, onDownloadPdf, onDow
           <img src="/brand/solve-logo.svg" alt="SOLVE" width="374" height="100" />
           <div><h2 id="wash-finance-report-title">Финансовый отчёт</h2><p>{content.period}</p></div>
         </header>
-        <dl className="crm-finance-report-summary">
+        <dl className="crm-finance-report-summary" style={washFinanceValueStyle(...content.metrics.map(({ value }) => value))}>
           {content.metrics.map(({ label, value }) =>
             <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>

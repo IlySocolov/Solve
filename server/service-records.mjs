@@ -126,10 +126,13 @@ export function createServiceRecords(db, employeeExists, employeeActive = employ
   const writeShiftRecord = db.prepare(`INSERT INTO service_team_shift_records
     (shift_id, employee_id, starts_at, ends_at, status, accrual_id, recorded_at, actor_id, actor_name)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const teamShifts = db.prepare(`SELECT s.id, s.starts_at AS startsAt, s.ends_at AS endsAt, s.note,
+  const teamShiftRows = `SELECT s.id, s.starts_at AS startsAt, s.ends_at AS endsAt, s.note,
     COALESCE(r.status, 'scheduled') AS status, r.accrual_id AS accrualId
-    FROM service_employee_shifts s LEFT JOIN service_team_shift_records r ON r.shift_id = s.id
+    FROM service_employee_shifts s LEFT JOIN service_team_shift_records r ON r.shift_id = s.id`;
+  const teamShifts = db.prepare(`${teamShiftRows}
     WHERE s.employee_id = ? AND s.starts_at >= ? AND s.starts_at < ? ORDER BY s.starts_at, s.id`);
+  const overlappingTeamShifts = db.prepare(`${teamShiftRows}
+    WHERE s.employee_id = ? AND s.ends_at > ? AND s.starts_at < ? ORDER BY s.starts_at, s.id`);
 
   function requireMutableShift(id) {
     if (shiftRecord.get(id)?.status === 'worked') {
@@ -390,7 +393,8 @@ export function createServiceRecords(db, employeeExists, employeeActive = employ
 
     findShift: (id) => shiftById.get(id),
 
-    teamShifts: (employeeId, from, to) => teamShifts.all(employeeId, from, to),
+    teamShifts: (employeeId, from, to, { includeOverlapping = false } = {}) =>
+      (includeOverlapping ? overlappingTeamShifts : teamShifts).all(employeeId, from, to),
 
     verifyTeamShift(id, employeeId, expectedStartsAt, expectedEndsAt) {
       const current = shiftById.get(id);

@@ -50,12 +50,13 @@ function HistoryEntry({ entry }) {
       {Number.isFinite(date) && <time dateTime={createdAt}>{dateTime.format(date)}</time>}
     </p>
     {payment ? <>
-      {Number.isFinite(details.amount) && <p>Платёж на {money(details.amount)}</p>}
+      {Number.isFinite(details.amount) && <p>Платёж на <span className="wash-number">{money(details.amount)}</span></p>}
       <Values before={METHOD[details.previousMethod]} after={METHOD[details.method]} />
     </> : <>
       {Number.isFinite(details.previousTotal) && Number.isFinite(details.total) && <section aria-label="Стоимость заказа">
         <p>Стоимость заказа</p>
-        <Values before={money(details.previousTotal)} after={money(details.total)} />
+        <Values before={<span className="wash-number">{money(details.previousTotal)}</span>}
+          after={<span className="wash-number">{money(details.total)}</span>} />
       </section>}
       {details.changes?.length > 0 && <ul className="wash-correction-lines">
         {details.changes.map(({ id, kind, name, before, after }, index) => <li key={id ?? index}>

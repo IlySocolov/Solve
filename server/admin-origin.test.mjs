@@ -201,34 +201,153 @@ test('the staff host serves only staff entry points and leaves the old login ori
     assert.match((await call(staffOrigin, washStaffPath(wash.id))).permissionsPolicy, /^camera=\(\)/);
 
     const makeMember = (name, phone) => details('/catalog/employees', {
-      method: 'POST', status: 201, body: { enterprise: 'service', name, phone },
+      method: 'POST', status: 201, body: { enterprise: 'service', name, phone, position: 'Мастер' },
     });
     const { data: performer } = await makeMember('Детейлер', phone);
     const { data: other } = await makeMember('Напарник', '+79000000002');
     const employeeAccessPath = '/staff-access/' + performer.id;
     await details(employeeAccessPath, { method: 'PATCH', body: { pin, phone: '+79995550000' }, status: 400 });
     await details(employeeAccessPath, { method: 'PATCH', body: { pin } });
+    const { data: initial } = await details('/workplaces');
+    const { data: { workplaces } } = await details('/workplaces', { method: 'PUT', body: {
+      revision: initial.revision, workplaces: [...initial.workplaces, { name: 'Зона полировки', active: true }],
+    } });
+    const bayId = workplaces.at(-1).id;
+    const { data: { products: [material], defaultWarehouseId: warehouseId } } = await details('/inventory/products', {
+      method: 'POST', status: 201, body: { name: 'Плёнка', unit: 'м', kind: 'consumable', price: 600, costPrice: 300 },
+    });
+    await details('/inventory/movements', { method: 'POST', status: 201, body: {
+      warehouseId, productId: material.id, type: 'receipt', quantity: 3, operationId: 'fixture-material-receipt',
+    } });
+    const polish = { id: 'fixture-polish', kind: 'service', name: 'Полировка', price: 600, costPrice: 40 };
     const createOrder = (plate, team) => details('/orders', { method: 'POST', status: 201, body: {
       enterprise: 'service', plate, vehicle: 'BMW X5', clientName: 'Частное имя', phone: '+79995550000',
-      notes: 'Частный комментарий', ...team,
-      items: [{ id: 'fixture-polish', kind: 'service', name: 'Полировка', price: 600, costPrice: 40 }],
+      notes: 'Частный комментарий', items: [polish], ...team,
     } });
-    const { data: own } = await createOrder('А120АА777', { employeeId: performer.id });
+    const { data: own } = await createOrder('А120АА777', { employeeId: performer.id, bayId, items: [
+      { ...polish, quantity: 2, duration: 35, pieceworkAccrued: 200 },
+      { ...polish, id: 'foreign-job', name: 'Работа коллеги', employeeId: other.id, pieceworkAccrued: 500 },
+      { ...polish, id: 'approval-job', name: 'Работа ждёт согласования', approval: 'pending', approvalReason: 'Проверка изоляции' },
+      { id: 'film', kind: 'consumable', name: material.name, quantity: 1.5, price: material.price,
+        stockProductId: material.id, stockWarehouseId: warehouseId },
+      { id: 'tape', kind: 'consumable', name: 'Лента', quantity: 1, price: 100 },
+    ] });
     const { data: shared } = await createOrder('А121АА777', {
       detailPerformers: [other, performer].map(({ id }) => ({ employeeId: id, percent: 0 })),
     });
     const { data: foreign } = await createOrder('А122АА777', { employeeId: other.id });
+    const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aCuoAAAAASUVORK5CYII=';
+    const uploadPhoto = async (orderId, name, stage = 'intake') => (await details('/orders/' + orderId + '/photos', {
+      method: 'POST', status: 201, body: { name, stage, base64 },
+    })).data;
+    const front = await uploadPhoto(own.id, 'Спереди — авто.png');
+    await uploadPhoto(own.id, 'Сзади — авто.png');
+    const defectPhoto = await uploadPhoto(own.id, 'Дефект — скол.png');
+    const repairPhoto = await uploadPhoto(own.id, 'После полировки.png', 'repair');
+    const foreignPhoto = await uploadPhoto(foreign.id, 'Весь автомобиль — авто.png');
+    await details('/orders/' + own.id, { method: 'PATCH', body: { enterprise: 'service', inspection: 'Проверить капот',
+      detailDefects: [{ id: 'mark', zone: 'front', x: 25, y: 35, type: 'chip', note: 'Скол капота', photoIds: [defectPhoto.id] }],
+    } });
     const worker = await staff('/login', { method: 'POST', body: { phone, pin } });
     assert.match(worker.setCookie, /^__Host-solve-detailing-staff-/);
     assert.doesNotMatch(worker.setCookie, /;\s*Domain=/i);
     const staffCookie = worker.setCookie.split(';')[0];
     assert.deepEqual(worker.data.branch, { id: studio.id, name: studio.name });
-    assert.deepEqual(worker.data.employee, { id: performer.id, name: performer.name });
+    assert.deepEqual(worker.data.employee, { id: performer.id, name: performer.name, position: 'Мастер', phone });
     assert.deepEqual(worker.data.orders.map(({ id }) => id), [shared.id, own.id]);
     assert.deepEqual(Object.keys(worker.data.orders[0]).sort(), [
-      'id', 'number', 'plate', 'promisedAt', 'scheduledAt', 'status', 'vehicle',
+      'bay', 'defects', 'earnings', 'id', 'inspection', 'items', 'materials', 'number', 'photo', 'plate', 'promisedAt', 'scheduledAt', 'status', 'vehicle',
     ]);
+    const projectedOwn = worker.data.orders[1];
+    assert.equal(projectedOwn.bay, 'Зона полировки');
+    assert.deepEqual(projectedOwn.photo, { id: front.id, hasPreview: false });
+    assert.equal(projectedOwn.inspection, 'Проверить капот');
+    assert.deepEqual(projectedOwn.earnings, { amountKopecks: 20000, status: 'planned' });
+    assert.deepEqual(worker.data.orders[0].earnings, { amountKopecks: 0, status: 'unconfigured' });
+    assert.deepEqual(projectedOwn.defects, [{ id: 'mark', type: 'chip', view: 'front', comment: 'Скол капота' }]);
+    assert.deepEqual(projectedOwn.materials, [{ id: 'film', name: 'Плёнка', quantity: 1.5, unit: 'м' },
+      { id: 'tape', name: 'Лента', quantity: 1, unit: '' }]);
+    const photoPath = (orderId, photoId) => '/orders/' + orderId + '/photos/' + photoId;
+    const coverPath = photoPath(own.id, front.id);
+    assert.equal((await staff(coverPath + '?preview=1', { cookie: staffCookie })).cacheControl, 'private, no-store');
+    await staff(coverPath, { status: 401 });
+    await staff(coverPath, { cookie: staffCookie, method: 'POST', body: {}, status: 405 });
+    for (const hidden of [defectPhoto, repairPhoto, foreignPhoto]) {
+      await staff(photoPath(own.id, hidden.id), { cookie: staffCookie, status: 404 });
+    }
+    await staff(photoPath(foreign.id, foreignPhoto.id), { cookie: staffCookie, status: 404 });
+    assert.deepEqual(projectedOwn.items, [{ id: 'fixture-polish', name: 'Полировка', quantity: 2, minutes: 35 }]);
+    assert.deepEqual(worker.data.orders[0].items, [{ id: 'fixture-polish', name: 'Полировка', quantity: 1, minutes: null }]);
+    assert.deepEqual(worker.data.finance, { accruedKopecks: 0, paidKopecks: 0, balanceKopecks: 0, entries: [] });
     assert.deepEqual((await staff('/session?order=' + foreign.id, { cookie: staffCookie })).data, worker.data);
+
+    const { data: paidOrder } = await createOrder('А123АА777', { employeeId: performer.id, items: [
+      { ...polish, name: 'Готовая работа', pieceworkAccrued: 175 },
+      { ...polish, id: 'second-worker', name: 'Чужое начисление', employeeId: other.id, pieceworkAccrued: 500 },
+    ] });
+    for (const status of ['in_progress', 'ready']) {
+      await details('/orders/' + paidOrder.id, { method: 'PATCH', body: { enterprise: 'service', status } });
+    }
+    const day = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Moscow' });
+    const paidOn = day.format(new Date());
+    const previousDay = day.format(new Date(Date.now() - 86_400_000));
+    const payout = (employeeId, amount, payoutDate = paidOn) => details('/employee-payouts', { method: 'POST', status: 201, body: {
+      enterprise: 'service', employeeId, amount, paidOn: payoutDate, kind: 'salary', note: 'Служебное примечание',
+    } });
+    const { data: activePayout } = await payout(performer.id, 50);
+    await payout(other.id, 1200);
+    const { data: voidedPayout } = await payout(performer.id, 15);
+    await details('/employee-payouts/' + voidedPayout.id, { method: 'PATCH', body: { enterprise: 'service', void: true } });
+    const enriched = (await staff('/session', { cookie: staffCookie })).data;
+    assert.deepEqual(enriched.orders.find(({ id }) => id === paidOrder.id).earnings, { amountKopecks: 17500, status: 'accrued' });
+    assert.deepEqual(enriched.finance, { accruedKopecks: 17500, paidKopecks: 5000, balanceKopecks: 12500, entries: [
+      { id: `accrual:${paidOrder.id}:fixture-polish`, kind: 'accrual', amountKopecks: 17500, date: paidOn, label: 'Готовая работа' },
+      { id: `payout:${activePayout.id}`, kind: 'payout', amountKopecks: 5000, date: paidOn },
+    ] });
+    assert.doesNotMatch(JSON.stringify({ orders: enriched.orders, finance: enriched.finance }),
+      /Частное имя|Частный комментарий|Служебное примечание|Чужое начисление|pieceworkAccrued|costPrice|\bphone\b/);
+    const { data: pastPayout } = await payout(performer.id, 25, previousDay);
+    const period = (from, to) => `/finance?from=${from}&to=${to}`;
+    assert.deepEqual((await staff(period(previousDay, previousDay), { cookie: staffCookie })).data, {
+      from: previousDay, to: previousDay, accruedKopecks: 0, paidKopecks: 2500, balanceKopecks: 10000,
+      entries: [{ id: `payout:${pastPayout.id}`, kind: 'payout', amountKopecks: 2500, date: previousDay }],
+      totalEntries: 1, page: 1, hasMore: false,
+    });
+    assert.deepEqual((await staff(period(previousDay, paidOn) + '&page=2&employeeId=' + other.id, { cookie: staffCookie })).data, {
+      from: previousDay, to: paidOn, accruedKopecks: 17500, paidKopecks: 7500, balanceKopecks: 10000,
+      entries: [], totalEntries: 3, page: 2, hasMore: false,
+    });
+    await staff(period(paidOn, previousDay), { cookie: staffCookie, status: 400 });
+    await staff(period(paidOn, paidOn), { status: 401 });
+    await call(staffOrigin, staffApi + period(paidOn, paidOn), { cookie: newSession.setCookie.split(';')[0], status: 404 });
+
+    const tomorrow = day.format(new Date(Date.now() + 86_400_000));
+    const timetable = (from, to) => `/schedule?from=${from}&to=${to}`;
+    const saveShift = (employeeId) => details('/employee-shifts', { method: 'POST', status: 201, body: {
+      enterprise: 'service', employeeId, startsAt: `${paidOn}T23:30:00+03:00`, endsAt: `${tomorrow}T02:30:00+03:00`,
+      note: 'Служебная заметка смены',
+    } });
+    assert.deepEqual((await staff(timetable(tomorrow, tomorrow), { cookie: staffCookie })).data,
+      { from: tomorrow, to: tomorrow, shifts: [] });
+    await saveShift(other.id);
+    assert.equal((await staff('/session', { cookie: staffCookie })).data.scheduleRevision, enriched.scheduleRevision);
+    const { data: shift } = await saveShift(performer.id);
+    const revisionWithShift = (await staff('/session', { cookie: staffCookie })).data.scheduleRevision;
+    assert.notEqual(revisionWithShift, enriched.scheduleRevision);
+
+    const bookingTime = { status: 'scheduled', scheduledAt: `${tomorrow}T11:00:00+03:00` };
+    const { data: appointment } = await createOrder('А124АА777', { ...bookingTime, employeeId: performer.id, vehicle: 'Audi Q7' });
+    await createOrder('А125АА777', { ...bookingTime, employeeId: other.id, vehicle: 'Чужой автомобиль' });
+    const daySchedule = (await staff(timetable(tomorrow, tomorrow) + '&employeeId=' + other.id, { cookie: staffCookie })).data;
+    assert.deepEqual(daySchedule, {
+      from: tomorrow, to: tomorrow,
+      shifts: [{ id: shift.id, startsAt: shift.startsAt, endsAt: shift.endsAt, status: 'scheduled' }],
+    });
+    assert.equal((await staff('/session', { cookie: staffCookie })).data.scheduleRevision, revisionWithShift);
+    await staff(timetable(tomorrow, tomorrow), { status: 401 });
+    await staff(timetable(tomorrow, tomorrow), { method: 'POST', cookie: staffCookie, body: {}, status: 405 });
+    await staff(timetable('2001-01-01', '2002-01-02'), { cookie: staffCookie, status: 400 });
+    await call(staffOrigin, staffApi + timetable(tomorrow, tomorrow), { cookie: newSession.setCookie.split(';')[0], status: 404 });
     await staff('/orders/' + own.id + '/vehicle-photo', { cookie: staffCookie, status: 404 });
     for (const prohibited of [crmBase + '/state', inspection + '/account', inspection + '/handoff']) {
       await call(staffOrigin, prohibited, { status: 404, cookie: owner.setCookie.split(';')[0] });
@@ -252,7 +371,8 @@ test('the staff host serves only staff entry points and leaves the old login ori
     assert.equal((await staff('/session', { cookie: staffCookie })).data.employee.id, performer.id);
 
     await details('/orders/' + own.id, { method: 'PATCH', body: { enterprise: 'service', status: 'cancelled' } });
-    assert.deepEqual((await staff('/session', { cookie: staffCookie })).data.orders.map(({ id }) => id), [shared.id]);
+    assert.deepEqual((await staff('/session', { cookie: staffCookie })).data.orders.map(({ id }) => id), [appointment.id, paidOrder.id, shared.id]);
+    await staff(coverPath, { cookie: staffCookie, status: 404 });
     await details('/catalog/employees/' + performer.id, { method: 'PATCH', body: { enterprise: 'service', phone: '+79000000003' } });
     assert.deepEqual((await details(employeeAccessPath)).data, { configured: false });
     await staff('/session', { status: 401, cookie: staffCookie });

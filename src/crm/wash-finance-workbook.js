@@ -144,7 +144,10 @@ function table(sheet, headerNumber, columns, data, { total, sums = [], filter = 
       cell.value = value
       cell.numFmt = formats[kind] ?? formats.text
       cell.font = font
-      cell.alignment = { vertical: 'middle', horizontal: ['money', 'count', 'quantity'].includes(kind) ? 'right' : 'left', wrapText }
+      cell.alignment = {
+        vertical: 'middle', horizontal: ['money', 'count', 'quantity'].includes(kind) ? 'right' : 'left', wrapText,
+        ...(kind === 'money' && { shrinkToFit: true }),
+      }
       cell.border = { bottom: rule(colors.rowRule) }
       if (offset % 2 === 1) cell.fill = fill(colors.stripe)
       if (wrapText && value) {
@@ -170,7 +173,10 @@ function table(sheet, headerNumber, columns, data, { total, sums = [], filter = 
       cell.font = { ...font, bold: true }
       cell.fill = fill(colors.total)
       cell.border = { top: rule(colors.orange) }
-      cell.alignment = { vertical: 'middle', horizontal: isSum ? 'right' : 'left' }
+      cell.alignment = {
+        vertical: 'middle', horizontal: isSum ? 'right' : 'left',
+        ...(isSum && kind === 'money' && { shrinkToFit: true }),
+      }
       if (index === 0) cell.value = total
       if (isSum) {
         const integral = kind !== 'money'
@@ -218,6 +224,7 @@ function overview(sheet, report, receipt, salary, expense) {
     amount.value = { formula, result: report[field] }
     amount.font = { ...font, bold: true }
     amount.numFmt = formats.money
+    amount.alignment = { ...amount.alignment, shrinkToFit: true }
     column += span
   }
 }

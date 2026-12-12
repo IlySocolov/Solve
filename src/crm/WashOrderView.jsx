@@ -70,6 +70,10 @@ function Facts({ entries }) {
   </dl>
 }
 
+function Amount({ value }) {
+  return <span className="wash-number">{money(value)}</span>
+}
+
 function OrderSectionHeading({ title, editLabel, onEdit, pending }) {
   return <header className="wash-order-section-head">
     <h2>{title}</h2>
@@ -88,7 +92,7 @@ function ServiceRows({ items, employeeId, employees }) {
       return (
       <li key={id || serviceId || index}>
         <span><strong>{name || 'Услуга'}</strong>
-          <small>{money(price)} × {quantity}
+          <small><Amount value={price} /> × {quantity}
             {item.stockProductId ? ' ' + (item.stockUnit ?? 'шт.') : ' · ' + formatWashDuration(duration * quantity)}
             {approval === 'pending' ? ' · Ждёт согласования' : approval === 'declined' ? ' · Отклонена' : ''}</small>
           {worker && <small>{worker}</small>}
@@ -143,7 +147,7 @@ function deliveredServiceChanges(items, savedItems) {
 
 function paymentFacts(total, paid) {
   const settlement = washSettlement(total, paid)
-  return [['Оплачено', money(paid)], ...(settlement ? [[settlement[0], money(settlement[1])]] : [])]
+  return [['Оплачено', <Amount value={paid} />], ...(settlement ? [[settlement[0], <Amount value={settlement[1]} />]] : [])]
 }
 
 function DetailsFields({ order, state, draft, setDraft, pending }) {
@@ -272,7 +276,7 @@ function OrderEditor({ order, state, draft, setDraft, onSave, onBack, pending, f
       </button>
       <div className="wash-order-section-head">
         <h2 id={title}>{draft.assignmentsOnly ? 'Назначить исполнителей' : 'Изменить услуги'}</h2>
-        <strong className="wash-order-editor-total">{money(total)}{!servicesOnly && ' · ' + formatWashDuration(duration)}</strong>
+        <strong className="wash-order-editor-total"><Amount value={total} />{!servicesOnly && ' · ' + formatWashDuration(duration)}</strong>
       </div>
       {servicesOnly && <div aria-live="polite"><Facts entries={paymentFacts(total, (washNetPaidKopecks(order) ?? 0) / 100)} /></div>}
     </header>
@@ -490,10 +494,10 @@ function PaymentDialog({ payment, settings, balance, firstPayment, pending, erro
         <TerminalCheckoutNotice checkout={terminalCheckout} active={terminalCard} />
         <SbpCheckoutNotice checkout={sbpCheckout} />
         {splitPart && <p className="wash-order-muted" role="status">Часть {remainder ? '2' : '1'} из 2</p>}
-        <Facts entries={[[ 'К оплате', money(balance) ]]} />
-        {settlement?.hasPrepayment && <Facts entries={[[ 'Принято предоплатой', money(settlement.prepaidKopecks / 100) ]]} />}
+        <Facts entries={[[ 'К оплате', <Amount value={balance} /> ]]} />
+        {settlement?.hasPrepayment && <Facts entries={[[ 'Принято предоплатой', <Amount value={settlement.prepaidKopecks / 100} /> ]]} />}
         {remainder && firstPayment && <Facts entries={[[
-          'Первая часть принята', [money(firstPayment.amount), METHOD[firstPayment.method]].filter(Boolean).join(' · '),
+          'Первая часть принята', <><Amount value={firstPayment.amount} />{METHOD[firstPayment.method] && ' · ' + METHOD[firstPayment.method]}</>,
         ]]} />}
         {!mode && !splitPart && !settlement?.hasPrepayment && cents(balance) > 1 && <button type="button" className="btn ghost" disabled={blocked} onClick={onSplit}>
           Смежный платёж
@@ -606,7 +610,7 @@ export default function WashOrderView({
     serviceItems.some(item => washServiceNeedsAssignee(item, order.employeeId))
   const timer = Number.isFinite(Date.parse(order.startedAt))
   const titleLabel = sale ? 'Продажа' : 'Заказ'
-  const title = order.number != null ? titleLabel + ' № ' + order.number : titleLabel
+  const title = order.number != null ? titleLabel + ' №\u00a0' + order.number : titleLabel
   const changes = editBaseline && (draft ? draft.servicesOnly
     ? deliveredServiceChanges(draft.items.filter(isEditableDeliveredService), editBaseline.items ?? [])
     : draftChanges(draft, editBaseline)
@@ -980,7 +984,7 @@ export default function WashOrderView({
           <Facts entries={[
             ['Автомобиль', order.vehicle], ['Класс', category && vehicleCategoryLabel(category)],
             ['Госномер', order.plate && <span className="wash-workspace-plate">{order.plate}</span>],
-            ['Клиент', order.clientName], ['Телефон', order.phone],
+            ['Клиент', order.clientName], ['Телефон', order.phone && <span className="wash-number">{order.phone}</span>],
           ]} />
           {order.clientNote && <div className="wash-order-note"><strong>Комментарий к автомобилю</strong><p>{order.clientNote}</p></div>}
         </section>}
@@ -998,8 +1002,8 @@ export default function WashOrderView({
             ...(order.washDiscount ? [['Скидка на заказ', <span className="wash-service-discount-label">
               {order.washDiscount.name} <WashDiscountPill percent={order.washDiscount.percent} />
             </span>]] : []),
-            ...(order.discount ? [['Сумма скидки', money(order.discount)]] : []),
-            ['Итого', money(total)],
+            ...(order.discount ? [['Сумма скидки', <Amount value={order.discount} />]] : []),
+            ['Итого', <Amount value={total} />],
           ]} />
         </section>
       </div>
@@ -1020,7 +1024,7 @@ export default function WashOrderView({
             <TerminalCheckoutNotice checkout={terminalCheckout} />
             {!showPaymentDialog && <SbpCheckoutNotice checkout={sbpCheckout} />}
           </>}
-          <Facts entries={status === 'cancelled' ? [['Оплачено', money(paid)]] : paymentFacts(total, paid)} />
+          <Facts entries={status === 'cancelled' ? [['Оплачено', <Amount value={paid} />]] : paymentFacts(total, paid)} />
           {canViewPaymentDetails && !!order.payments?.length && <ul className="wash-order-services">{order.payments.map((entry) => (
             <li key={entry.id || entry.requestId}>
               <div><span><strong>{METHOD[entry.method] ?? 'Оплата'}</strong>

@@ -39,7 +39,6 @@ function fixture(t, enterprise = 'wash') {
     workspaces: {
       forUser: (_tenantId, branchId) => [branch, disabledBranch].find(item => item.id === branchId),
       withWorkspace: (_branch, callback) => callback(workspace),
-      staffSmsAlias: () => 'code42',
     },
     requestLimits: createRequestLimiter(db, { clock: () => now }),
     washStaffSms: {
@@ -98,9 +97,9 @@ async function checkPasswordManagement(t, enterprise) {
   assert.equal(issued.smsDeliveryPending, true);
   assert.equal(issued.smsDeliveryStatus, undefined);
   assert.equal(messages[0].phone, phone);
-  const initialPin = /\nПароль: ([0-9]{6})\n/.exec(messages[0].text)?.[1];
+  const initialPin = /\nПароль: ([0-9]{6})$/.exec(messages[0].text)?.[1];
   assert.equal(initialPin?.length, 6);
-  assert.equal(messages[0].text, `Solve\nЛогин: ${phone}\nПароль: ${initialPin}\nhttps://solveerp.ru/~code42`);
+  assert.equal(messages[0].text, `Логин для входа в Солв: ${phone}\nПароль: ${initialPin}`);
   assert.ok(messages[0].text.length <= 70);
   assert.equal(workspace.resolveWashStaffSession(manual.token), null);
   const initial = await signIn(initialPin);
@@ -126,7 +125,7 @@ async function checkPasswordManagement(t, enterprise) {
   assert.equal(resent.smsDeliveryStatus, undefined);
   assert.equal(messages.length, 3);
   assert.equal(messages[2].phone, phone);
-  const resentPin = /\nПароль: ([0-9]{6})\n/.exec(messages[2].text)?.[1];
+  const resentPin = /\nПароль: ([0-9]{6})$/.exec(messages[2].text)?.[1];
   assert.match(resentPin, /^[0-9]{6}$/);
   assert.equal(workspace.resolveWashStaffSession(initial.token), null);
   const resentSession = await signIn(resentPin);
@@ -186,9 +185,10 @@ test('only a terminal SMS failure has a delivery badge and the badge belongs to 
 
 test('Russian login SMS fits a single Unicode segment and preserves a maximum-length international login', () => {
   const intl = '+123456789012345';
-  const message = staffSmsMessage('code42', intl, '123456');
-  assert.equal(message, `Solve\nЛогин:${intl}\nПароль:123456\nhttps://solveerp.ru/~code42`);
-  assert.equal(message.length, 70);
+  const message = staffSmsMessage(intl, '012345');
+  assert.equal(message, `Логин для входа в Солв: ${intl}\nПароль: 012345`);
+  assert.doesNotMatch(message, /[a-z]/i);
+  assert.ok(message.length <= 70);
 });
 
 test('SMS password checks current role, eligibility and employee data before activation', async (t) => {

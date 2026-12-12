@@ -118,7 +118,8 @@ function StaffOrderTimer({ startedAt, minutes }) {
 
 function StaffPlate({ value }) {
   const match = typeof value === 'string' && value.match(/^([А-ЯA-Z]\s?\d{3}\s?[А-ЯA-Z]{2})\s*(\d{2,3})$/iu)
-  return value ? <span className="staff-plate" aria-label={'Госномер ' + value}>
+  return value ? <span className="staff-plate" aria-label={'Госномер ' + value}
+    style={{ '--staff-plate-width': Math.max(1, Array.from(value).length) * .85 }}>
     <span>{match ? match[1] : value}</span>{match && <span className="staff-region">{match[2]}</span>}
   </span> : <span className="staff-bay">Без госномера</span>
 }
@@ -169,7 +170,7 @@ function OrderDetail({ order, heading, photoEndpoint, service, bodyParts, readOn
   const completed = isCompleted(order)
   const title = service ? 'Наряд' : 'Заказ'
   return <section aria-labelledby="staff-heading">
-    <h1 id="staff-heading" ref={heading} tabIndex={-1}>{order.number == null ? title : title + ' № ' + order.number}</h1>
+    <h1 id="staff-heading" ref={heading} tabIndex={-1}>{title}{order.number != null && <> <span className="staff-order-number">№ {order.number}</span></>}</h1>
     <div className="staff-panel staff-order-summary">
       {!service && order.status === 'in_progress' && <StaffOrderTimer startedAt={order.startedAt} minutes={order.minutes} />}
       <WashVehiclePhoto order={order} endpoint={photoEndpoint} className="staff-order-photo" alt="Фото автомобиля" />
@@ -177,9 +178,9 @@ function OrderDetail({ order, heading, photoEndpoint, service, bodyParts, readOn
       <dl className="staff-order-facts">
         {service && order.vehicle && <div><dt>Автомобиль</dt><dd>{order.vehicle}</dd></div>}
         {order.bay && <div><dt>{service ? 'Пост' : 'Бокс'}</dt><dd><span className="staff-bay staff-order-bay">{order.bay}</span></dd></div>}
-        {order.status !== 'in_progress' && order.scheduledAt && <div><dt>Запись</dt><dd>{shortDate(order.scheduledAt)}</dd></div>}
-        {service && order.promisedAt && <div><dt>Обещали подготовить к</dt><dd>{shortDate(order.promisedAt)}</dd></div>}
-        {completed && order.completedAt && <div><dt>Завершён</dt><dd>{shortDate(order.completedAt)}</dd></div>}
+        {order.status !== 'in_progress' && order.scheduledAt && <div><dt>Запись</dt><dd><time dateTime={order.scheduledAt}>{shortDate(order.scheduledAt)}</time></dd></div>}
+        {service && order.promisedAt && <div><dt>Обещали подготовить к</dt><dd><time dateTime={order.promisedAt}>{shortDate(order.promisedAt)}</time></dd></div>}
+        {completed && order.completedAt && <div><dt>Завершён</dt><dd><time dateTime={order.completedAt}>{shortDate(order.completedAt)}</time></dd></div>}
         {Number.isFinite(order.earningsAmount) && <div className="staff-order-earnings-fact">
           <dt className="sr-only">{order.earningsExpected ? 'Ожидаемый заработок' : 'Заработок'}</dt>
           <dd className="staff-order-earnings">{money(order.earningsAmount)}</dd>

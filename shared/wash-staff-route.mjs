@@ -3,7 +3,7 @@ const uuid = '[a-f\\d]{8}-[a-f\\d]{4}-[a-f\\d]{4}-[a-f\\d]{4}-[a-f\\d]{12}';
 export const WASH_STAFF_ORIGIN = 'https://staff.solveerp.ru';
 export const WASH_STAFF_RESOLVE_PATH = '/api/wash-staff/resolve';
 export const washStaffPageRoute = new RegExp('^/wash-staff/(' + uuid + ')/?$');
-export const washStaffApiRoute = new RegExp('^/api/wash-staff/(' + uuid + ')/(access|manifest\\.webmanifest|login|logout|session|stream|workplaces)$');
+export const washStaffApiRoute = new RegExp('^/api/wash-staff/(' + uuid + ')/(access|manifest\\.webmanifest|login|logout|session|stream|finance|schedule|workplaces)$');
 const branchIdPattern = new RegExp('^' + uuid + '$');
 
 export function washStaffBranchCode(branchId) {

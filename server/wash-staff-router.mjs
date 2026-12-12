@@ -4,6 +4,7 @@ import { requestBody, sendJson } from './http.mjs';
 import { sendNotificationStream, wakeNotificationStreams } from './notification-stream.mjs';
 import { ORDER_PHOTO_JSON_LIMIT } from './order-photos.mjs';
 import { RequestError } from './orders.mjs';
+import { reportPagination, reportRange } from './owner-finance.mjs';
 import { decodeWashPhotoOrderId, washStaffOrderPhotoRoute } from './wash-vehicle-photo.mjs';
 
 export function matchWashStaffPhotoApi(pathname) {
@@ -176,6 +177,9 @@ export function createWashStaffRouter({ workspaces, identity, billing, clientIp,
       return workspaces.withWorkspace(current, workspace => {
         const session = workspace.resolveWashStaffSession(token);
         if (!session) throw notSignedIn();
+        if (action === 'workplaces' && current.enterprise === 'detailing') {
+          throw new RequestError(403, 'Управление постами недоступно в кабинете исполнителя.');
+        }
         if (write && !billing.access(current.tenantId).canWrite) {
           throw new RequestError(403, 'Сервис открыт в режиме чтения. Проверьте подписку.');
         }
@@ -198,12 +202,37 @@ export function createWashStaffRouter({ workspaces, identity, billing, clientIp,
       return sendJson(response, 200, { ...saved, canWrite: true });
     }
     const { searchParams } = new URL(request.url, 'http://localhost');
+    if (action === 'finance') {
+      if (branch.enterprise !== 'detailing') throw noAccess();
+      const finance = await withStaff((workspace, session) => {
+        const now = new Date();
+        return workspace.detailingStaffFinance(session.employeeId, now, {
+          range: reportRange(searchParams, now), pagination: reportPagination(searchParams),
+        });
+      });
+      return sendJson(response, 200, finance);
+    }
+    if (action === 'schedule') {
+      if (branch.enterprise !== 'detailing') throw noAccess();
+      const schedule = await withStaff((workspace, session) => {
+        const range = reportRange(searchParams, new Date());
+        if (Date.parse(range.to) - Date.parse(range.from) >= 366 * 86_400_000) {
+          throw new RequestError(400, 'Выберите период не более 366 дней.');
+        }
+        return workspace.detailingStaffSchedule(session.employeeId, range);
+      });
+      return sendJson(response, 200, schedule);
+    }
     if (action === 'vehicle-photo') {
       if (branch.enterprise !== 'wash') throw noAccess();
       return withStaff((workspace, session) => workspace.sendWashStaffOrderPhoto(
         response, session.employeeId, decodeWashPhotoOrderId(orderSegment), searchParams.get('v')));
     }
     if (action === 'service-photos') {
+      if (branch.enterprise === 'detailing' && request.method === 'GET' && photoId) {
+        return withStaff((workspace, session) => workspace.sendDetailingStaffOrderPhoto(
+          response, session.employeeId, orderSegment, photoId, searchParams.get('preview') === '1'));
+      }
       if (branch.enterprise !== 'service') throw noAccess();
       if (request.method === 'GET') return withStaff((workspace, session) => workspace.sendServiceStaffPhoto(
         response, session.employeeId, orderSegment, photoId, searchParams.get('preview') === '1'));

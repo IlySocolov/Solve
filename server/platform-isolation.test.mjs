@@ -15,7 +15,7 @@ const localPin = '1593';
 const tempPrefix = 'carwash-isolation-';
 const branchPluginKeys = ['camera_monitoring', 'fiscal_receipts', 'sbp', 'telephony', 'messenger', 'website_leads', 'dashboard'];
 
-async function startServer(t, sharedDirectory) {
+async function startServer(t, sharedDirectory, environment = {}) {
   const tempRoot = resolve(tmpdir());
   const dataDirectory = sharedDirectory ?? await mkdtemp(join(tempRoot, tempPrefix));
   const child = spawn(process.execPath, ['server/index.mjs'], {
@@ -41,6 +41,8 @@ async function startServer(t, sharedDirectory) {
       CRM_SERVICE_PIN: localPin,
       CRM_SMTP_HOST: '',
       CRM_PDF_FONT_PATH: '',
+      CRM_WASH_AUTOMATIC_PAYROLL_ONLY_BRANCH_IDS: '',
+      ...environment,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -101,7 +103,7 @@ async function startServer(t, sharedDirectory) {
       return { data, cookie: response.headers.get('set-cookie')?.split(';')[0], type, headers: response.headers };
     };
   }
-  as.startPeer = (peerTest) => startServer(peerTest, dataDirectory);
+  as.startPeer = (peerTest, environment) => startServer(peerTest, dataDirectory, environment);
   as.dataDirectory = dataDirectory;
   return as;
 }
@@ -851,6 +853,105 @@ test('company payroll stream is scoped and announces a recorded wash payout afte
     await owner(companyPath + '/members/' + user.id, { method: 'PATCH', body: { status: 'revoked' } });
     assert.equal((await managerStream.read()).done, true);
   } finally { await Promise.allSettled([ownerStream.cancel(), managerStream.cancel()]); }
+});
+
+test('automatic-only wash payroll keeps history and accruals and blocks manual payouts for just one branch', { timeout: 20_000 }, async (t) => {
+  const as = await startServer(t);
+  const guest = as();
+  const admin = as((await guest('/api/platform/login', { method: 'POST', body: { email, password } })).cookie);
+  const slug = 'wash-automatic-only';
+  const { data: company } = await admin('/api/platform/companies', { method: 'POST', status: 201,
+    body: { name: 'Проверка ручных выплат', slug, firstBranchEnterprise: 'wash' } });
+  const platformPath = `/api/platform/companies/${company.id}`;
+  const { data: [target] } = await admin(platformPath + '/branches');
+  const { data: sibling } = await admin(platformPath + '/branches', { method: 'POST',
+    body: { name: 'Соседняя автомойка', enterprise: 'wash' } });
+  const { data: { plan } } = await admin('/api/platform/plans', { method: 'POST',
+    body: { code: slug, name: 'Проверка выплат', amountKopecks: 25000, includedLocations: 2 } });
+  await admin('/api/platform/subscriptions', { method: 'POST',
+    body: { tenantId: company.id, planId: plan.id, trialDays: 14 } });
+  const { data: invite } = await admin(platformPath + '/invitations', { method: 'POST', status: 201,
+    body: { email: 'owner@wash-automatic-only.example', role: 'owner', branchIds: [] } });
+  const { cookie } = await guest('/api/tenant/invitations/accept', { method: 'POST',
+    body: { token: invite.link.split('#')[1], email: invite.email, password } });
+  const owner = as(cookie);
+  const { data: managerInvite } = await admin(platformPath + '/invitations', { method: 'POST', status: 201,
+    body: { email: 'manager@wash-automatic-only.example', role: 'manager', branchIds: [target.id, sibling.id] } });
+  const { cookie: managerCookie } = await guest('/api/tenant/invitations/accept', { method: 'POST',
+    body: { token: managerInvite.link.split('#')[1], email: managerInvite.email, password } });
+  const companyPath = `/api/t/${slug}`;
+  const base = (branch) => `${companyPath}/b/${branch.id}`;
+  const write = (api, path, body, status = 201, method = 'POST') =>
+    api(path, { method, status, body: { ...body, enterprise: 'wash' } });
+  const calendarDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Moscow' }).format(new Date());
+  const { data: { boxes: [bay] } } = await admin(`${platformPath}/branches/${target.id}/boxes`, {
+    method: 'PUT', body: { boxes: [{ name: 'Бокс' }] },
+  });
+  const { id: vehicleCategoryId } = await createWashClass(owner, base(target));
+  const { data: initial } = await owner(base(target) + '/state');
+  await write(owner, base(target) + '/catalog/wash-checkout-settings',
+    { expectedVersion: initial.washCheckoutSettings.version, washAutoPayrollPayout: true }, 200, 'PATCH');
+  const { data: service } = await write(owner, base(target) + '/catalog/services',
+    { name: 'Мойка', price: 300, duration: 30, vehicleCategoryId });
+  const { data: scheme } = await write(owner, base(target) + '/staff-groups', { kind: 'motivation', name: 'Сдельная работа',
+    rules: [{ type: 'fixed', amount: 25, basis: 'work', trigger: 'delivered' }] });
+  const addEmployee = (branch, motivationId) => write(owner, base(branch) + '/catalog/employees',
+    { name: 'Сотрудник проверки', motivationId });
+  const { data: employee } = await addEmployee(target, scheme.id);
+  const { data: neighbor } = await addEmployee(sibling);
+  const manualPayout = { employeeId: employee.id, kind: 'salary', paidOn: calendarDay, amount: 10, requestId: randomUUID() };
+  const { data: historical } = await write(owner, base(target) + '/employee-payouts', manualPayout);
+
+  await t.test('an existing tenant on a peer with only the target branch configured', async (peerTest) => {
+    const asPeer = await as.startPeer(peerTest, { CRM_WASH_AUTOMATIC_PAYROLL_ONLY_BRANCH_IDS: ` ${target.id} , ` });
+    const peerOwner = asPeer(cookie);
+    const peerManager = asPeer(managerCookie);
+    const { data: targetBefore } = await peerOwner(base(target) + '/state');
+    assert.equal(targetBefore.manualWashPayrollDisabled, true);
+    assert.equal(targetBefore.washCheckoutSettings.washAutoPayrollPayout, true);
+    assert.deepEqual(targetBefore.employeePayouts.map(({ id }) => id), [historical.id]);
+    const { data: siblingState } = await peerOwner(base(sibling) + '/state');
+    assert.notEqual(siblingState.manualWashPayrollDisabled, true);
+
+    for (const [path, body] of [
+      ['/employee-payouts', { ...manualPayout, requestId: randomUUID() }],
+      ['/employee-payouts/settle', { employeeId: employee.id, expectedKopecks: 2500, requestId: randomUUID() }],
+    ]) {
+      const { data } = await write(peerOwner, base(target) + path, body, 403);
+      assert.equal(data.code, 'WASH_MANUAL_PAYROLL_DISABLED');
+    }
+    const teamPath = companyPath + '/staff-payroll';
+    const employeeKey = `card:${target.id}:${employee.id}`;
+    const { data: team } = await peerManager(teamPath);
+    const employeeBranch = (key) => team.managers.find(({ employeeKey }) => employeeKey === key)?.branches[0];
+    assert.equal(employeeBranch(employeeKey)?.manualWashPayrollDisabled, true);
+    const siblingRow = employeeBranch(`card:${sibling.id}:${neighbor.id}`);
+    assert.equal(siblingRow?.branchId, sibling.id);
+    assert.notEqual(siblingRow.manualWashPayrollDisabled, true);
+    const { data: blockedTeam } = await peerManager(teamPath, { method: 'POST', status: 403,
+      body: { employeeKey, branchId: target.id, employeeId: employee.id, expectedKopecks: 2500, requestId: randomUUID() } });
+    assert.equal(blockedTeam.code, 'WASH_MANUAL_PAYROLL_DISABLED');
+    await write(peerOwner, base(sibling) + '/employee-payouts',
+      { ...manualPayout, employeeId: neighbor.id, requestId: randomUUID() });
+
+    const { data: order } = await write(peerOwner, base(target) + '/orders', {
+      plate: 'А993АА777', vehicleCategoryId, bayId: bay.id, status: 'queued',
+      items: [{ serviceId: service.id, employeeId: employee.id }],
+    });
+    const orderPath = `${base(target)}/orders/${order.id}`;
+    for (const status of ['in_progress', 'ready']) {
+      await write(peerOwner, orderPath, { status }, 200, 'PATCH');
+    }
+    await write(peerOwner, orderPath + '/payments', { method: 'cash', requestId: randomUUID(), amount: 300 });
+    const { data: targetAfter } = await peerOwner(base(target) + '/state');
+    const [closedOrder] = targetAfter.orders;
+    assert.equal(closedOrder.status, 'delivered');
+    assert.equal(closedOrder.motivationAccruals.find(({ employeeId }) => employeeId === employee.id).amount, 25);
+    assert.deepEqual(targetAfter.employeePayouts.map(({ kind, amount }) => [kind, amount]).sort(),
+      [['piecework', 25], ['salary', 10]]);
+    const { data: history } = await peerOwner(companyPath + '/finance/payouts');
+    assert.deepEqual(history.totals, { count: 3, amountKopecks: 4500 });
+  });
 });
 
 test('branch plugin registry and website notices respect the branch and authorized accounts', { timeout: 20_000 }, async (t) => {

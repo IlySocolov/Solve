@@ -173,6 +173,19 @@
   .crm-inventory-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+[data-inventory-enterprise='wash'] .crm-inventory-table tbody :is(.crm-inventory-number, time, .crm-badge) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+[data-inventory-enterprise='wash'] .crm-inventory-table tbody [data-label]::before { white-space: normal; }
+
+@container crm-inventory-list (max-width: 360px) {
+  [data-inventory-enterprise='wash'] .crm-inventory-table tbody :is(.crm-inventory-number, .crm-inventory-date) {
+    font-size: clamp(12px, 4.5cqi, 15px);
+  }
+}
+
 .crm-inventory-dialog { width: min(570px, calc(100% - 24px)); }
 .crm-inventory-form { display: grid; gap: 13px; }
 

@@ -54,8 +54,8 @@ const isDismissed = employee => Boolean(employee?.dismissed || employee?.dismiss
 
 function fileLabel(file) {
   const size = file.size >= 1024 * 1024
-    ? docSize.format(file.size / (1024 * 1024)) + ' МБ'
-    : docSize.format(file.size / 1024) + ' КБ'
+    ? docSize.format(file.size / (1024 * 1024)) + '\u00a0МБ'
+    : docSize.format(file.size / 1024) + '\u00a0КБ'
   return [size, file.createdAt && shortDate(file.createdAt)].filter(Boolean).join(' · ')
 }
 
@@ -304,7 +304,11 @@ function EmployeeDirectory({ employees, motivations, todayTotals, canViewFinanci
         {matches.map(item => <li key={item.id}>
           <button type="button" className="wash-employee-person" aria-pressed={employee?.id === item.id}
             onClick={() => { setSelectedId(item.id); setCreating(false) }}>
-            <span><strong>{item.name}</strong><small>{[item.position, item.phone, isDismissed(item) && 'Уволен'].filter(Boolean).join(' · ')}</small></span>
+            <span><strong>{item.name}</strong><small className="wash-employee-person-meta">
+              {item.position && <span>{item.position}</span>}
+              {item.phone && <span className="wash-employee-unbroken">{item.phone}</span>}
+              {isDismissed(item) && <span>Уволен</span>}
+            </small></span>
             {canViewFinancials && <span className="wash-employee-person-pay">
               <strong>{money((todayTotals.get(item.id) ?? 0) / 100)}</strong><small>За сегодня</small>
             </span>}
@@ -476,8 +480,8 @@ function MotivationList({ motivations, onSave, onDelete }) {
       {motivations.map(item => <li key={item.id} className="wash-employee-attachment">
         <span><strong>{item.name}</strong>{item.rules?.map(rule => <small key={rule.id}>
           {basisLabels[rule.basis]} · {rule.type === 'percent'
-            ? rule.amount + '% ' + (rule.discountBasis === 'after' ? 'после вычета скидки' : 'до вычета скидки')
-            : money(rule.amount)} · {rule.basis === 'work_day' ? workDayMotivation.triggerLabel : triggerLabels[rule.trigger]}
+            ? <><span className="wash-employee-unbroken">{rule.amount}%</span> {rule.discountBasis === 'after' ? 'после вычета скидки' : 'до вычета скидки'}</>
+            : <span className="wash-employee-unbroken">{money(rule.amount)}</span>} · {rule.basis === 'work_day' ? workDayMotivation.triggerLabel : triggerLabels[rule.trigger]}
         </small>)}</span>
         {item.payrollRestricted && <small className="wash-employee-muted">Оплату меняет владелец компании.</small>}
         {!item.payrollRestricted && (onSave || onDelete) && <div className="wash-employee-actions">
@@ -628,12 +632,13 @@ function WorkHistory({ state, entries, period, employeeId, onOpenOrder }) {
     {rows.length > 0 && <ul className="wash-employee-items">
       {rows.map(row => <li key={row.key} className="wash-employee-work">
         <header className="wash-employee-panel-heading">
-          <div><strong>{names.get(row.employeeId) || 'Сотрудник из архива'}</strong><small>{shortDate(row.stamp)}</small></div>
+          <div><strong>{names.get(row.employeeId) || 'Сотрудник из архива'}</strong>
+            <small className="wash-employee-unbroken">{shortDate(row.stamp)}</small></div>
           <div className="wash-employee-actions">
             {row.orderId && onOpenOrder && <button type="button" className="btn ghost" onClick={() => onOpenOrder(row.orderId)}>
               {row.orderNumber ? 'Заказ № ' + row.orderNumber : 'Открыть заказ'}
             </button>}
-            <strong>{money(row.accruals.reduce((sum, entry) => sum + cents(entry.amount), 0) / 100)}</strong>
+            <strong className="wash-employee-unbroken">{money(row.accruals.reduce((sum, entry) => sum + cents(entry.amount), 0) / 100)}</strong>
           </div>
         </header>
         {row.names.length > 0 && <p>{row.names.join(' · ')}</p>}
@@ -641,13 +646,14 @@ function WorkHistory({ state, entries, period, employeeId, onOpenOrder }) {
         {row.accruals.length > 0 && <ul className="wash-employee-components">
           {row.accruals.map(entry => <li key={entry.id}>
             <span><strong>{entry.name || basisLabels[entry.basis] || 'Начисление за работу'}</strong>
-              {Number.isFinite(entry.baseAmount) && <small>База начисления {money(entry.baseAmount)}</small>}
+              {Number.isFinite(entry.baseAmount) && <small>База начисления <span className="wash-employee-unbroken">{money(entry.baseAmount)}</span></small>}
               {entry.trigger === 'confirmed' && (entry.basis === 'hour' || entry.basis === 'shift') &&
                 Number.isFinite(entry.quantity) && Number.isFinite(entry.rate) && <small>
-                  {confirmedMotivationBases[entry.basis].quantityLabel} {accrualQuantity.format(entry.quantity)} · Ставка {money(entry.rate)}
+                  {confirmedMotivationBases[entry.basis].quantityLabel} {accrualQuantity.format(entry.quantity)} · Ставка <span className="wash-employee-unbroken">{money(entry.rate)}</span>
                 </small>}
               {entry.trigger === 'confirmed' && entry.note && <small>{entry.note}</small>}
-              {entry.sourceLines?.length > 0 && <small>{entry.sourceLines.map(line => line.name + ' · ' + money(line.netAmount)).join(' / ')}</small>}
+              {entry.sourceLines?.length > 0 && <small>{entry.sourceLines.map((line, index) =>
+                <span key={index}>{index > 0 && ' / '}{line.name} · <span className="wash-employee-unbroken">{money(line.netAmount)}</span></span>)}</small>}
             </span>
             <strong>{money(entry.amount)}</strong>
           </li>)}

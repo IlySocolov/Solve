@@ -5,7 +5,7 @@ const retryDelay = 1_200
 const retryTimeout = 12_000
 const isPhoto = /^image\/(?:jpeg|png|webp)(?:;|$)/i
 
-function Photo({ src, className, alt, fallback }) {
+export function WorkspaceVehiclePhoto({ src, className, alt, fallback }) {
   const [unavailable, setUnavailable] = useState(false)
   const [recovered, setRecovered] = useState(null)
 
@@ -75,5 +75,5 @@ export default function WashVehiclePhoto({ order, endpoint, className, alt = '',
   if (!order.washVehiclePhotoId) return fallback
   const path = '/orders/' + encodeURIComponent(order.id) + '/vehicle-photo?v=' + encodeURIComponent(order.washVehiclePhotoId)
   const src = endpoint ? endpoint + path : crmApiPath(path)
-  return <Photo key={src} src={src} className={className} alt={alt} fallback={fallback} />
+  return <WorkspaceVehiclePhoto key={src} src={src} className={className} alt={alt} fallback={fallback} />
 }

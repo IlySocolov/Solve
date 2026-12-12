@@ -504,7 +504,7 @@ function AssignedInspection({ endpoint, snapshot, connected, refresh, onSave, on
   </main>
 }
 
-export default function DetailingInspectionDevice({ apiBase, loginEmployee, branchLink, branchEnterprise = 'detailing' }) {
+export default function DetailingInspectionDevice({ apiBase, loginEmployee, branchLink, branchEnterprise = 'detailing', loginLanguage, loginLabels }) {
   const endpoint = `${apiBase}/inspection-device`
   const [phase, setPhase] = useState('checking')
   const [snapshot, setSnapshot] = useState(waiting)
@@ -593,7 +593,8 @@ export default function DetailingInspectionDevice({ apiBase, loginEmployee, bran
       acceptSnapshot(Object.hasOwn(result, 'orderId') ? result : waiting)
     } catch (reason) {
       if (reason.status === 403 || reason.status === 404) endSession(reason.status)
-      else setAuthError(reason.status === 401 ? 'Неверный номер телефона или пароль.' : reason.message)
+      else setAuthError(reason.status === 401 ? loginLabels?.invalidCredentials ?? 'Неверный номер телефона или пароль.'
+        : loginLabels?.sessionError ?? reason.message)
     }
     finally { setBusy(false) }
   }
@@ -617,10 +618,11 @@ export default function DetailingInspectionDevice({ apiBase, loginEmployee, bran
 
   if (phase !== 'authorized') {
     const status = phase === 'checking' && connectionError ? 'offline' : phase
-    return <StaffAccessShell title={status === 'login' ? 'Вход' : 'Кабинет исполнителя'} state={status}
+    return <StaffAccessShell title={status === 'login' ? loginLabels?.loginTitle ?? 'Вход' : loginLabels?.staffAccount ?? 'Кабинет исполнителя'}
+      state={status} lang={loginLanguage} brandLabel={loginLabels?.employee}
       data-inspection-state={phase} updateBlocked={status === 'checking' || busy}>
-      {status === 'login' ? <StaffLoginForm busy={busy} error={authError} onSubmit={login} />
-        : <StaffAccessStatus status={status} onRetry={retrySession} />}
+      {status === 'login' ? <StaffLoginForm busy={busy} error={authError} onSubmit={login} labels={loginLabels} />
+        : <StaffAccessStatus status={status} onRetry={retrySession} labels={loginLabels} />}
       {branchLink}
     </StaffAccessShell>
   }

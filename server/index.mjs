@@ -205,13 +205,16 @@ const washStaffSms = createWashStaffSms({
   provider: sms4b,
   branchIds: (process.env.CRM_WASH_STAFF_SMS4B_BRANCH_IDS ?? '').split(',').map(id => id.trim()).filter(Boolean),
 });
+const automaticWashPayrollOnly = new Set((process.env.CRM_WASH_AUTOMATIC_PAYROLL_ONLY_BRANCH_IDS ?? '')
+  .split(',').map(id => id.trim()).filter(Boolean));
 const platform = createPlatformRouter({
   deliverTenantInvitation,
   identity, billing, workspaces, backups, support, adminPush, announcements, callbacks, deliver, origin: publicOrigin?.origin, production,
   adminOrigin: adminOrigin?.origin, crmOrigin: adminOrigin ? crmOrigin.origin : publicOrigin?.origin, sber,
   runBackup, platformRevision: () => `${updatesEpoch}:${updatesVersion}`,
   onCallbacksChanged: () => publishPlatformUpdates(true),
-  requestLimits, avito, exolveLive, branchPlugins, websiteLeads, washStaffSms, clientIp, secureCookies: production || publicOrigin?.protocol === 'https:',
+  requestLimits, avito, exolveLive, branchPlugins, websiteLeads, washStaffSms, automaticWashPayrollOnly,
+  clientIp, secureCookies: production || publicOrigin?.protocol === 'https:',
 });
 const staffInspection = createDetailingInspectionRouter({ workspaces, identity, billing, requestLimits, clientIp, secureCookies: true });
 const legacyCrm = createLegacyCrm({ platform, identity, secureCookies: production || publicOrigin?.protocol === 'https:' });

@@ -33,7 +33,7 @@ export default function WashStockOrderItems({ inventory, items, otherCount, onCh
         const quantity = washStockQuantity(item.quantity)
         const unit = item.stockUnit ?? item.unit ?? 'шт.'
         return <li key={item.id ?? item.stockWarehouseId + '/' + item.stockProductId}>
-          <div><strong>{item.name}</strong><small>{money(item.price)} за {unit}</small></div>
+          <div><strong>{item.name}</strong><small><span className="wash-number">{money(item.price)}</span> за {unit}</small></div>
           <label>Количество
             <input aria-label={'Количество · ' + item.name} type="number" inputMode="decimal" min="0.01" max="10000" step="0.01"
               value={item.quantity} disabled={disabled} onChange={(event) => {
@@ -41,7 +41,7 @@ export default function WashStockOrderItems({ inventory, items, otherCount, onCh
                 onChange(items.map(entry => entry === item ? { ...entry, quantity: next } : entry))
               }} />
           </label>
-          <strong>{quantity == null ? '' : money(item.price * quantity)}</strong>
+          <strong className="wash-number">{quantity == null ? '' : money(item.price * quantity)}</strong>
           <button type="button" className="btn ghost" aria-label={'Убрать товар · ' + item.name} disabled={disabled}
             onClick={() => onChange(items.filter(entry => entry !== item))}><Icon name="trash" size={17} /></button>
         </li>

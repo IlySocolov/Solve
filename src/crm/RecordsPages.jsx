@@ -188,31 +188,35 @@ function WashOrderList({ orders, categories, onOpenOrder, onShowWashCorrections 
   const classes = new Map(categories.map((category) => [category.id, vehicleCategoryLabel(category)]))
   return (
     <div className="wash-journal-list" role="region" aria-label="Список заказов автомойки">
-      <div className="wash-journal-row wash-journal-labels" aria-hidden="true">
-        <span>Автомобиль / продажа</span><span>Госномер</span><span>Клиент</span><span>Статус</span><span>Создан</span><span>Сумма</span>
+      <div className="wash-journal-grid">
+        <div className="wash-journal-row wash-journal-labels" aria-hidden="true">
+          <span>Автомобиль / продажа</span><span>Госномер</span><span>Клиент</span><span>Статус</span><span>Создан</span><span>Сумма</span>
+        </div>
+        {orders.map((order) => {
+          const [label, tone] = washOrderStatus(order)
+          const openOrder = () => onOpenOrder(order.id)
+          const sale = order.washRetailSale === true
+          const orderLabel = sale ? `Открыть продажу № ${order.number}`
+            : [`Открыть заказ № ${order.number}`, order.vehicle, order.plate, order.clientName].filter(Boolean).join(', ')
+          return <RecordRow key={order.id} as="div" className="wash-journal-row" onActivate={openOrder}>
+            <button type="button" className="wash-journal-vehicle wash-journal-order-link" onClick={openOrder}
+              aria-label={orderLabel}>
+              <strong>{sale ? WASH_RETAIL_SALE_TITLE : order.vehicle || 'Автомобиль'}</strong>
+              {!sale && classes.has(order.vehicleCategoryId) && <small>{classes.get(order.vehicleCategoryId)}</small>}
+            </button>
+            <span className="wash-journal-plate">{!sale && order.plate ? <strong className="crm-plate">{order.plate}</strong> : '—'}</span>
+            <span className="wash-journal-client">{sale ? '—' : order.clientName || 'Без имени'}
+              {!sale && order.phone && <small className="wash-record-token">{order.phone}</small>}
+            </span>
+            <span className="wash-journal-status">
+              <span className="crm-badge" data-wash-order-tone={tone}>{label}</span>
+              <WashDeliveryCorrectionsMark order={order} onOpen={onShowWashCorrections && (() => onShowWashCorrections(order))} />
+            </span>
+            <span className="wash-journal-created">{journalTime(order.createdAt)}</span>
+            <span className="wash-journal-total"><strong>{money(order.total)}</strong><small>№ {order.number}</small></span>
+          </RecordRow>
+        })}
       </div>
-      {orders.map((order) => {
-        const [label, tone] = washOrderStatus(order)
-        const openOrder = () => onOpenOrder(order.id)
-        const sale = order.washRetailSale === true
-        const orderLabel = sale ? `Открыть продажу № ${order.number}`
-          : [`Открыть заказ № ${order.number}`, order.vehicle, order.plate, order.clientName].filter(Boolean).join(', ')
-        return <RecordRow key={order.id} as="div" className="wash-journal-row" onActivate={openOrder}>
-          <button type="button" className="wash-journal-vehicle wash-journal-order-link" onClick={openOrder}
-            aria-label={orderLabel}>
-            <strong>{sale ? WASH_RETAIL_SALE_TITLE : order.vehicle || 'Автомобиль'}</strong>
-            {!sale && classes.has(order.vehicleCategoryId) && <small>{classes.get(order.vehicleCategoryId)}</small>}
-          </button>
-          <span className="wash-journal-plate">{!sale && order.plate ? <strong className="crm-plate">{order.plate}</strong> : '—'}</span>
-          <span className="wash-journal-client">{sale ? '—' : order.clientName || 'Без имени'}{!sale && order.phone && <small>{order.phone}</small>}</span>
-          <span className="wash-journal-status">
-            <span className="crm-badge" data-wash-order-tone={tone}>{label}</span>
-            <WashDeliveryCorrectionsMark order={order} onOpen={onShowWashCorrections && (() => onShowWashCorrections(order))} />
-          </span>
-          <span className="wash-journal-created">{journalTime(order.createdAt)}</span>
-          <span className="wash-journal-total"><strong>{money(order.total)}</strong><small>№ {order.number}</small></span>
-        </RecordRow>
-      })}
     </div>
   )
 }
@@ -702,7 +706,9 @@ function WashClientsPage({ state, onOpenOrder, onSaveClient, onDeleteClient, was
                   </button>
                     {item.vehicle && <small>{item.vehicle}</small>}
                   </th>
-                  <td>{item.name ? <strong>{item.name}</strong> : item.phone ? null : '—'}{item.phone && <small>{item.phone}</small>}</td>
+                  <td>{item.name ? <strong>{item.name}</strong> : item.phone ? null : '—'}
+                    {item.phone && <small className="wash-record-token">{item.phone}</small>}
+                  </td>
                   <td><span className="wash-client-table-note" title={item.note || undefined}>{item.note || '—'}</span></td>
                   <td>{visitCount.format(stats.count)}</td>
                   <td><ClientVisitDate time={stats.firstVisit} /></td>

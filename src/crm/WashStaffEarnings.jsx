@@ -169,7 +169,10 @@ export default function WashStaffEarnings({ accruals, scope }) {
           const linked = Boolean(orderId)
           const content = <>
             <strong className="staff-earnings-description">
-              {[rowDate.format(calendarDate(date)), time, plate].filter(Boolean).join(' · ')}
+              <span>{rowDate.format(calendarDate(date))}</span>
+              {time && <span>· {time}</span>}
+              {plate && <span className="staff-earnings-plate"
+                style={{ '--staff-plate-width': Array.from(plate).length * .85 }}>· {plate}</span>}
               {linked && <Icon className="staff-earnings-chevron" name="chevRight" size={15} />}
             </strong>
             <strong className="staff-earnings-amount">{money(amount)}</strong>

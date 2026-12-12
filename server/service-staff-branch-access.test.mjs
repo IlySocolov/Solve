@@ -143,7 +143,7 @@ const publicApi = (branch) => '/api' + washStaffPath(branch.id);
 const workspaceApi = (tenant, branch) => '/api/t/' + tenant.slug + '/b/' + branch.id;
 const accessApi = (tenant, branch) => workspaceApi(tenant, branch) + '/staff-access/' + employeeId;
 
-test('workplace settings share CRM and PIN access within a branch and preserve its order references', async (t) => {
+test('workplace settings obey branch and role access and preserve order references', async (t) => {
   const { a, b, detailing, wash, first, second, call, employee, order, workspaces, readOnly,
     withoutSms, disabled, revoke, archive } = await fixture(t);
   const owner = { cookie: 'owner-a' };
@@ -185,14 +185,19 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
     const initial = await read(crm(branch), cookie);
     assert.deepEqual(initial, { enterprise: branch.enterprise, workplaces: initial.workplaces, revision: initial.revision, canWrite: true });
     assert.match(initial.revision, /^[a-f\d]{64}$/);
-    assert.deepEqual(await read(staff(branch), pinSession), initial);
+    const editablePath = branch === detailing ? crm(branch) : staff(branch);
+    const editorCookie = branch === detailing ? cookie : pinSession;
     if (branch === detailing) {
+      await read(staff(branch), pinSession, 403);
+      await update(staff(branch), pinSession, initial.revision,
+        [...initial.workplaces, { name: 'Запрещённое изменение', active: true }], 403);
+      assert.deepEqual(await read(crm(branch), cookie), initial);
       assert.deepEqual(await read(crm(branch), 'administrator-detailing'), { ...initial, canWrite: false });
       await update(crm(branch), 'administrator-detailing', initial.revision, initial.workplaces, 403);
       await update(crm(branch), 'receptionist-detailing', initial.revision, initial.workplaces, 403);
-    }
+    } else assert.deepEqual(await read(staff(branch), pinSession), initial);
     await update(crm(branch), cookie, undefined, initial.workplaces, 400);
-    await update(staff(branch), pinSession, initial.revision, [{ name: label }], 400);
+    await update(editablePath, editorCookie, initial.revision, [{ name: label }], 400);
 
     const created = (await update(crm(branch), cookie, initial.revision, [
       { name: `${label} проверки 1`, active: true }, { name: `${label} проверки 2`, active: true }, ...initial.workplaces,
@@ -200,9 +205,17 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
     const [firstPlace, secondPlace, ...previousEntries] = created.workplaces;
     assert.equal(firstPlace.name, `${label} проверки 1`);
     assert.notEqual(firstPlace.id, secondPlace.id);
+    if (branch === detailing) {
+      await call(staff(branch), 403, { cookie: pinSession, method: 'PUT', body: {
+        revision: created.revision,
+        removedIds: [firstPlace.id],
+        workplaces: [{ ...secondPlace, active: false }, ...previousEntries],
+      } });
+      assert.deepEqual(await read(crm(branch), cookie), created);
+    }
     const orderId = 'historic-workplace';
     order(branch, orderId, { number: 23, employeeId, bayId: firstPlace.id });
-    const renamed = (await update(staff(branch), pinSession, created.revision, [
+    const renamed = (await update(editablePath, editorCookie, created.revision, [
       { ...secondPlace, active: false }, { ...firstPlace, name: `${label} с новым названием` }, ...previousEntries,
     ])).data;
     assert.deepEqual(renamed.workplaces, [
@@ -210,14 +223,15 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
     ]);
     assert.deepEqual(await read(crm(branch), owner.cookie), renamed);
     assert.equal((await update(crm(branch), cookie, created.revision, created.workplaces, 409)).data.code, changedCode);
-    assert.equal((await update(staff(branch), pinSession, renamed.revision,
+    assert.equal((await update(editablePath, editorCookie, renamed.revision,
       renamed.workplaces.map((entry) => ({ ...entry, active: false })), 409)).data.code,
       isWash ? 'WASH_BOX_HAS_BOOKINGS' : 'SERVICE_POST_HAS_BOOKINGS');
     const storedOrder = workspaces.get(branch.id).db.prepare('SELECT document FROM orders WHERE id = ?').get(orderId);
     assert.equal(JSON.parse(storedOrder.document).bayId, firstPlace.id);
 
     readOnly.add(first.id);
-    for (const [path, session] of [[crm(branch), cookie], [staff(branch), pinSession]]) {
+    const readers = [[crm(branch), cookie], ...(branch === detailing ? [] : [[staff(branch), pinSession]])];
+    for (const [path, session] of readers) {
       assert.equal((await read(path, session)).canWrite, false);
       await update(path, session, renamed.revision, renamed.workplaces, 403);
     }
@@ -335,12 +349,12 @@ test('service staff QR and manual code isolate same-number employees, PIN change
   assert.equal(issuedA.data.configured, true);
   assert.equal(issuedA.data.smsAvailable, true);
   assert.equal(issuedA.data.sent, true);
-  const pinA = /\nПароль: ([0-9]{6})\n/.exec(messages[0].text)?.[1];
+  const pinA = /\nПароль: ([0-9]{6})$/.exec(messages[0].text)?.[1];
   assert.match(pinA, /^[0-9]{6}$/);
   assert.equal(messages[0].phone, phone);
   assert.equal(messages[0].branchId, a.id);
   const aliasA = branches.staffSmsAlias(a.id);
-  assert.equal(messages[0].text, `Solve\nЛогин: ${phone}\nПароль: ${pinA}\nhttps://solveerp.ru/~${aliasA}`);
+  assert.equal(messages[0].text, `Логин для входа в Солв: ${phone}\nПароль: ${pinA}`);
   assert.equal(branches.staffBranchFromSmsAlias(aliasA)?.id, a.id);
   assert.doesNotMatch(JSON.stringify(issuedA.data), new RegExp(pinA));
   await signIn(b, pinA, 401);
@@ -361,10 +375,10 @@ test('service staff QR and manual code isolate same-number employees, PIN change
 
   afterCooldown();
   await call(accessB, 200, { ...ownerB, body: {} });
-  const pinB = /\nПароль: ([0-9]{6})\n/.exec(messages[1].text)?.[1];
+  const pinB = /\nПароль: ([0-9]{6})$/.exec(messages[1].text)?.[1];
   const aliasB = branches.staffSmsAlias(b.id);
   assert.notEqual(aliasB, aliasA);
-  assert.equal(messages[1].text, `Solve\nЛогин: ${phone}\nПароль: ${pinB}\nhttps://solveerp.ru/~${aliasB}`);
+  assert.equal(messages[1].text, `Логин для входа в Солв: ${phone}\nПароль: ${pinB}`);
   assert.equal(branches.staffBranchFromSmsAlias(aliasB)?.id, b.id);
   const activeB = await signIn(b, pinB);
   assert.equal(activeB.data.employee.name, b.name);
@@ -436,7 +450,7 @@ test('service staff sees assigned work and uses photos without customer or finan
   order(a, 'booked', { number: 14, status: 'scheduled', employeeId, items: [approved] });
   order(b, 'foreign', { number: 20, employeeId, items: [approved] });
   const signin = async (branch, message) => {
-    const pin = /\nПароль: ([0-9]{6})\n/.exec(message.text)?.[1];
+    const pin = /\nПароль: ([0-9]{6})$/.exec(message.text)?.[1];
     return call(publicApi(branch) + '/login', 200, { body: { phone, pin } });
   };
   const staffA = await signin(a, messages[0]);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { estimateWashOrderEarnings, syncOrderMotivation } from './service-motivation-accruals.mjs';
+import { detailingOrderEarnings, estimateWashOrderEarnings, syncOrderMotivation } from './service-motivation-accruals.mjs';
 
 const receivedAt = '2026-01-03T08:00:00Z';
 const readyAt = '2026-01-03T09:00:00Z';
@@ -382,4 +382,34 @@ test('detailing team has one capped share total and exact rounding for mixed dis
   assert.deepEqual(rounding.motivationAccruals.map(({ amount }) => amount), [0.01, 0.01]);
   assert.deepEqual(save({ detailPerformers: ready.detailPerformers.toReversed() }, ready, paidAt, schemes,
     { detailing: true }).motivationAccruals, ready.motivationAccruals);
+});
+
+test('detailer order earnings show only own service profit with the current accrual state', () => {
+  const schemes = new Map([['senior', { id: 'senior', name: 'Команда', rules: [
+    { id: 'ready-work', basis: 'work', type: 'percent', trigger: 'ready', amount: 20 },
+    { id: 'delivery-work', basis: 'work', type: 'percent', trigger: 'delivered', amount: 10 },
+    { id: 'materials', basis: 'parts_revenue', type: 'percent', trigger: 'ready', amount: 99 },
+  ] }]]);
+  const active = order({ employeeId: 'anna', detailPayBasis: 'team_services', total: 1400,
+    detailPerformers: [{ employeeId: 'anna', percent: 0, payMode: 'motivation' }, { employeeId: 'ivan', percent: 50 }],
+    items: [line('work', 1000, { name: 'Полировка', costPrice: 200 }),
+      line('material', 400, { name: 'Плёнка', kind: 'consumable', stockCostTotal: 50 })] });
+  const earnings = (current, now = deliveredAt) => detailingOrderEarnings(current, 'anna', employees, schemes, now);
+  assert.deepEqual(earnings(active), { amountKopecks: 24000, status: 'planned' });
+  assert.deepEqual(detailingOrderEarnings(active, 'ivan', employees, schemes, deliveredAt), { amountKopecks: 40000, status: 'planned' });
+  assert.equal(active.motivationAccruals, undefined);
+
+  const ready = save({ status: 'ready', completedAt: readyAt }, active, readyAt, schemes, { detailing: true });
+  assert.deepEqual(earnings(ready), { amountKopecks: 16000, status: 'accrued' });
+  const reopened = save({ status: 'in_progress', completedAt: null, items: active.items }, ready, deliveredAt, schemes, { detailing: true });
+  assert.deepEqual(reopened.motivationAccruals.filter(({ employeeId }) => employeeId === 'anna').map(({ amount }) => amount), [160, -160]);
+  assert.deepEqual(earnings(reopened), { amountKopecks: 24000, status: 'planned' });
+  const zeroWork = save({ items: [line('work', 0)], total: 0 }, reopened, paidAt, schemes, { detailing: true });
+  assert.deepEqual(earnings(zeroWork, paidAt), { amountKopecks: 0, status: 'accrued' });
+
+  const monthly = new Map([['senior', { id: 'senior', rules: [
+    { id: 'salary', basis: 'month', type: 'fixed', trigger: 'month_end', amount: 25_000 },
+  ] }]]);
+  assert.deepEqual(detailingOrderEarnings(active, 'anna', employees, monthly, deliveredAt),
+    { amountKopecks: 0, status: 'unconfigured' });
 });

@@ -117,7 +117,7 @@ function BookingCard({ event, day, employees, onOpenOrder, style, compact = fals
       data-overdue={overdue || undefined} data-timeline-detail={timelineDetail} style={style} onClick={() => onOpenOrder(order.id)}
       aria-label={description} title={description}>
       <strong className="wash-booking-plate">{plate}</strong>
-      <small>{uncertain && working ? visitTime(start, day) : period}</small>
+      <small className="wash-booking-period-text">{uncertain && working ? visitTime(start, day) : period}</small>
       <small className="wash-booking-state" data-wash-order-tone={statusTone}>{status}</small>
       {overdue && <small className="wash-booking-overdue" data-wash-order-tone="red">Сверх плана</small>}
       {shown && <small className="wash-booking-service-summary">{shown}{work.length > count && ' · +' + (work.length - count)}</small>}
@@ -146,7 +146,12 @@ function BookingTimeline({ bays, archivedBays, ranges, day, start, end, times, n
     const baySlots = slots.filter((slot) => slot.bay.id === bay.id)
     return { bay, blocks, baySlots, lanes: laneCount }
   })
-  const postWidths = tracks.map(({ lanes }) => Math.max(52, 36 * lanes))
+  const postWidths = tracks.map(({ blocks, lanes }) => {
+    const laneWidth = blocks.length
+      ? Math.max(76, ...blocks.map(({ event: { order } }) => (order.plate || 'Без госномера').length * 7 + 12))
+      : 52
+    return laneWidth * lanes
+  })
 
   useLayoutEffect(() => {
     const scroll = scroller.current
@@ -683,7 +688,7 @@ export default function WashBookings({ state, onOpenOrder, onNewOrder, onQuickBo
                     <label>
                       <input type="checkbox" checked={quantity > 0} onChange={(event) => setServiceQuantity(key, Number(event.target.checked))} />
                       <span>{name}</span>
-                      <small>{money(price)} · {formatWashDuration(minutes)}</small>
+                      <small><span className="wash-number">{money(price)}</span> · {formatWashDuration(minutes)}</small>
                     </label>
                     {repeatable && quantity > 0 && (
                       <div className="wash-booking-quantity" role="group" aria-label={'Количество · ' + name}>

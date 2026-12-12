@@ -338,15 +338,20 @@
   background: var(--wash-grid);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wash-booking-block small {
   min-width: 0;
   font-size: 11px;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
+
+.wash-booking-block .wash-booking-period-text { font-variant-numeric: tabular-nums; overflow-wrap: normal; }
 
 .wash-booking-block small:not([data-wash-order-tone]) { color: var(--wash-muted); }
 
@@ -853,12 +858,6 @@
     line-height: 1;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .wash-booking-track .wash-booking-block[data-timeline-detail] > .wash-booking-plate {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
   }
   .wash-booking-track .wash-booking-block small { display: none; }
   .wash-booking-track .wash-booking-block > .wash-booking-state,

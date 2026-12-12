@@ -1,4 +1,5 @@
 import { detailingTeamPayBasis, effectiveDetailingMotivation } from '../shared/detailing-intake.mjs';
+import { dateKey, payoutAccruals } from '../shared/payout-accruals.mjs';
 import { serviceLineKopecks } from '../shared/service-order-money.mjs';
 import { netPaidAmount, storedOrderStatus } from './orders.mjs';
 import { washDiscountCents, washLineCents } from '../shared/wash-checkout.mjs';
@@ -555,6 +556,28 @@ function syncDetailingOrderMotivation(order, previous, employeeById, schemeById,
   }
   const entries = reconcileAccruals(order, previous, desired, now);
   return { snapshots, entries, ...(ownServices && { detailMotivationScope: teamPay ? detailingTeamPayBasis : detailingOwnServices }) };
+}
+
+export function detailingOrderEarnings(order, employeeId, employeeById, schemeById, now) {
+  const options = { employeeId, to: dateKey.format(new Date(now)) };
+  const accrued = payoutAccruals([order], options);
+  const sumKopecks = (rows) => rows.reduce((sum, { amount }) => sum + cents(amount), 0);
+  const actual = sumKopecks(accrued);
+  if (actual) return { amountKopecks: actual, status: 'accrued' };
+
+  const forecastOrder = {
+    ...order, status: 'delivered', completedAt: order.completedAt || now,
+    paid: Math.max(order.paid ?? 0, order.total ?? 0), motivationAccruals: [],
+  };
+  const usesServiceProfit = order.detailPayBasis === detailingTeamPayBasis || order.detailMotivationScope === detailingOwnServices ||
+    (order.detailPerformers?.length && !order.motivationSnapshots?.length && !order.motivationAccruals?.length);
+  if (usesServiceProfit) {
+    const journal = syncDetailingOrderMotivation(forecastOrder, order, employeeById, schemeById, now, { detailing: true });
+    forecastOrder.motivationAccruals = journal?.entries ?? [];
+  }
+  const expected = sumKopecks(payoutAccruals([forecastOrder], options));
+  if (expected > 0) return { amountKopecks: expected, status: 'planned' };
+  return { amountKopecks: 0, status: accrued.length ? 'accrued' : 'unconfigured' };
 }
 
 export function syncOrderMotivation(order, previous, employeeById, schemeById, now, { enterprise = 'service', detailing = false } = {}) {

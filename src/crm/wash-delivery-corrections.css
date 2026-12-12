@@ -57,9 +57,9 @@
 .wash-correction-event h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
 .wash-correction-event section { display: grid; gap: 5px; }
 .wash-correction-values { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
-.wash-correction-values > div { min-inline-size: 0; }
+.wash-correction-values > div { min-inline-size: 0; max-inline-size: 100%; }
 .wash-correction-values dt { color: var(--muted); font-size: .85rem; }
-.wash-correction-values dd { margin: 0; overflow-wrap: anywhere; }
+.wash-correction-values dd { margin: 0; overflow-wrap: break-word; }
 .wash-correction-lines { gap: 0; }
 .wash-correction-lines > li { padding-block-start: 7px; padding-block-end: 6px; border-block-start: 1px solid var(--line); }
 .wash-correction-lines strong { overflow-wrap: anywhere; }

@@ -111,7 +111,7 @@ function WashShiftOrderCard({ order, carryOver, closedWithBalance, bay, employee
     <span className="wash-workspace-order-details">
       <span className="wash-workspace-order-summary">
         <span className="crm-badge" data-wash-order-tone={tone}>{status}</span>
-        <strong>{order.items?.length ? money(order.total) : '—'}</strong>
+        <strong className="wash-number">{order.items?.length ? money(order.total) : '—'}</strong>
       </span>
       {carryOver && <small className="wash-workspace-order-carry">С прошлой смены</small>}
       <span className="wash-workspace-order-context">
@@ -163,7 +163,8 @@ export function WashShift({ state, onNewOrder, onResumeIntake, onOpenOrder, onOp
           </div>
         </div>
         {current.length ? <ul className="wash-workspace-order-list">
-          {current.map(({ order, carryOver, closedWithBalance }) => <li key={order.id}>
+          {current.map(({ order, carryOver, closedWithBalance }) => <li key={order.id}
+            data-long-plate={order.plate?.length > 13 || undefined}>
             <WashShiftOrderCard order={order} carryOver={carryOver} closedWithBalance={closedWithBalance}
               bay={bays.get(order.bayId)} employees={state.employees}
               onOpenOrder={onOpenOrder} phone={phone} />
@@ -637,7 +638,7 @@ export function WashIntake({ state, preset, active = true, restored, draftRef, o
       </section>
       {historyOpen && <ul className="wash-intake-history">
         {found.history.map((order) => <li key={order.id}><button type="button" className="btn ghost" onClick={() => onHistoryOrder(order)}>
-          Заказ {order.number} · {shortDate(order.createdAt)} · {money(order.total)}
+          <span>Заказ {order.number} · {shortDate(order.createdAt)} · <span className="wash-number">{money(order.total)}</span></span>
         </button></li>)}
       </ul>}
       <div className="wash-intake-actions">

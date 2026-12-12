@@ -163,6 +163,7 @@ export function createPlatformRouter({
   deliverTenantInvitation,
   identity, billing, workspaces, backups, support, announcements, adminPush, callbacks, deliver, origin, production,
   adminOrigin, crmOrigin = origin, sber, runBackup, platformRevision, onCallbacksChanged, requestLimits, avito, exolveLive, branchPlugins, websiteLeads, washStaffSms,
+  automaticWashPayrollOnly = new Set(),
   clientIp = (request) => request.socket.remoteAddress, secureCookies = production,
   messengerIntegrations = [avito?.messenger].filter(Boolean),
   pluginProviderStates = (tenant, branch) => workspaces.withWorkspace(branch, (workspace) =>
@@ -172,6 +173,13 @@ export function createPlatformRouter({
     })),
 }) {
   const inspectionDevice = createDetailingInspectionRouter({ workspaces, identity, billing, requestLimits, clientIp, secureCookies });
+  const usesAutomaticWashPayrollOnly = (branch) => branch.enterprise === 'wash' && automaticWashPayrollOnly.has(branch.id);
+
+  function requireManualWashPayroll(branch) {
+    if (usesAutomaticWashPayrollOnly(branch)) {
+      throw new RequestError(403, 'Ручная фиксация выплат в этом филиале отключена.', 'WASH_MANUAL_PAYROLL_DISABLED');
+    }
+  }
 
   function communicationProviderStates(tenant, branch) {
     const { telephony, messenger } = readLegacyBranchPluginProviders(workspaces.pathFor(branch), {
@@ -1014,7 +1022,7 @@ export function createPlatformRouter({
         const access = await workspaces.withWorkspace(branch, workspace => workspace.setWashStaffPin(employeeId, pin, requireContext,
           async (phone, verifyPending) => {
             const employeeKey = `${branch.id}:${employeeId}`;
-            const text = staffSmsMessage(workspaces.staffSmsAlias(branch.id), phone, pin);
+            const text = staffSmsMessage(phone, pin);
             const receipt = await washStaffSms.sendSms({
               branchId: branch.id, phone, text,
               beforeSend() {
@@ -1077,6 +1085,7 @@ export function createPlatformRouter({
     if (branch.enterprise === 'detailing' && transform.searchParams.get('enterprise') === 'detailing') {
       transform.searchParams.set('enterprise', 'service');
     }
+    const manualWashPayrollDisabled = usesAutomaticWashPayrollOnly(branch);
     const mayViewFinancials = () => allowed(branchOperationsRoles, requireContext().context.role);
     const mayViewPayroll = () => allowed(privileged, requireContext().context.role);
     function payrollEmployeeIds(workspace, live, members = identity.members(live.tenant.id)) {
@@ -1205,6 +1214,9 @@ export function createPlatformRouter({
       },
       checkWrite(pathname, method, input) {
         const { context: live } = requireContext();
+        if (method === 'POST' && (pathname === '/api/employee-payouts' || pathname === '/api/employee-payouts/settle')) {
+          requireManualWashPayroll(branch);
+        }
         if (pathname === '/api/orders' && input.inspectionHandoff === true) requireRole(inspectionHandoffRoles, live.role);
         const editingClosed = method === 'PATCH' && pathname.startsWith('/api/orders/') && input.editToken;
         if (pathname === '/api/expenses' || editingClosed) requireRole(branchOperationsRoles, live.role);
@@ -1225,6 +1237,7 @@ export function createPlatformRouter({
       },
       presentState(state) {
         const { context: live } = requireContext();
+        if (manualWashPayrollDisabled) state.manualWashPayrollDisabled = true;
         const members = identity.members(live.tenant.id);
         const linkedAccounts = new Set(members
           .filter((member) => member.status === 'active' && inspectionHandoffRoles.includes(member.role))
@@ -1346,13 +1359,13 @@ export function createPlatformRouter({
             const allowed = subordinatePayrollCards(cards, identity.members(authorized.tenant.id), id, authorized.user.id);
             return { cards, balances: workspace.teamPayrollBalances(allowed.map(({ employeeId }) => employeeId), now) };
           });
-          byBranch.set(id, { name, ...result });
+          byBranch.set(id, { name, ...result, automaticOnly: usesAutomaticWashPayrollOnly(branch) });
         }
         const { live: latest, canRecord } = subordinateContext();
         const latestBranches = assignedPayrollBranches(workspaces, latest);
         const members = identity.members(latest.tenant.id);
         const employees = new Map();
-        for (const [branchId, { name, cards, balances }] of byBranch) {
+        for (const [branchId, { name, cards, balances, automaticOnly }] of byBranch) {
           if (!latestBranches.has(branchId)) continue;
           const byEmployee = new Map(balances.map((balance) => [balance.employeeId, balance]));
           for (const card of subordinatePayrollCards(cards, members, branchId, latest.user.id)) {
@@ -1360,7 +1373,8 @@ export function createPlatformRouter({
             const balance = byEmployee.get(employeeId);
             if (!balance) continue;
             if (!employees.has(card.employeeKey)) employees.set(card.employeeKey, { ...details, branches: [] });
-            employees.get(card.employeeKey).branches.push({ branchId, branchName: name, status: 'active', ...balance });
+            employees.get(card.employeeKey).branches.push({ branchId, branchName: name, status: 'active', ...balance,
+              ...(automaticOnly && card.role === 'executor' && { manualWashPayrollDisabled: true }) });
           }
         }
         for (const member of members) {
@@ -1399,6 +1413,7 @@ export function createPlatformRouter({
             if (!card || (memberId !== undefined && memberId !== card.memberId)) {
               throw new RequestError(404, 'Карточка сотрудника в доступном филиале не найдена.');
             }
+            if (card.role === 'executor') requireManualWashPayroll(branch);
           }));
       return sendJson(response, 201, record);
     }

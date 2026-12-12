@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseCalendarTime } from '../shared/calendar-time.mjs';
-import { detailingClientIssue, detailingIntakeIssue, detailingTeamPayBasis, detailingTeamShare, readDetailingDefects, readDetailingPerformers, supportsVehicleInspection, withoutDetailingPhoto } from '../shared/detailing-intake.mjs';
+import { detailingClientIssue, detailingGeneralPhotos, detailingIntakeIssue, detailingTeamPayBasis, detailingTeamShare,
+  readDetailingDefects, readDetailingPerformers, supportsVehicleInspection, withoutDetailingPhoto } from '../shared/detailing-intake.mjs';
 import { isEmployeePositionAllowed, isSeniorPayrollPosition } from '../shared/employee-positions.mjs';
 import { dateKey, payoutAccruals } from '../shared/payout-accruals.mjs';
 import { confirmedMotivationRules, confirmedShiftDurationLabel } from '../shared/staff-motivation-confirmation.mjs';
@@ -16,7 +17,7 @@ import { hasWashWorkPlan, washBookingConflictRange, washBookingTimeAllowed } fro
 import { selectableWashCategories } from '../shared/wash-catalog.mjs';
 import { pendingWashSplitPayment, washPaymentBalanceKopecks } from '../shared/wash-payment.mjs';
 import { clientLookupQuery, createClientLookup } from './client-lookup.mjs';
-import { employeePayrollBalances } from './payroll-balances.mjs';
+import { employeePayrollBalances, employeePayrollFinance } from './payroll-balances.mjs';
 import { createDemoPayments } from './demo-payments.mjs';
 import { createBranchCameraPlugin } from './branch-camera-plugin.mjs';
 import { createBranchDashboard } from './branch-dashboard.mjs';
@@ -52,7 +53,7 @@ import { createWashHours } from './wash-hours.mjs';
 import { createWashStaffAuth } from './wash-staff-auth.mjs';
 import { createWashCheckoutSettings, presentWashCheckout, readWashCheckoutQr, washCheckoutBodyLimit } from './wash-checkout.mjs';
 import { createMotivationMonths } from './service-motivation-months.mjs';
-import { markDailyWorkCompletion, syncOrderMotivation } from './service-motivation-accruals.mjs';
+import { detailingOrderEarnings, markDailyWorkCompletion, syncOrderMotivation } from './service-motivation-accruals.mjs';
 import { compensationField, createServiceSettings, employeeWorkdays } from './service-settings.mjs';
 import { canEditClosedOrder, consumeOrderEditGrant, createOrderEditGrant, createOrderEditStorage } from './order-edit.mjs';
 import { requestBody, sendGzipJson, sendInternalError, sendJson, sendRequestError } from './http.mjs';
@@ -569,6 +570,16 @@ export function createWorkspace(databasePath, {
             WHERE item.value ->> 'employeeId' = :employeeId))
       ORDER BY number DESC
     `),
+    detailingStaffPayrollOrders: detailing && db.prepare(`
+      SELECT document FROM orders WHERE enterprise = 'service'
+        AND ((json_extract(document, '$.status') IN ('ready', 'delivered', 'closed')
+          AND (json_extract(document, '$.employeeId') = :employeeId
+            OR EXISTS (SELECT 1 FROM json_each(document, '$.items') AS item
+              WHERE item.value ->> 'employeeId' = :employeeId)))
+          OR EXISTS (SELECT 1 FROM json_each(document, '$.motivationAccruals') AS record
+            WHERE record.value ->> 'employeeId' = :employeeId))
+      ORDER BY number DESC
+    `),
     findOrder: db.prepare('SELECT document FROM orders WHERE enterprise = ? AND id = ?'),
     findDeletedOrder: db.prepare('SELECT number FROM service_deleted_orders WHERE id = ?'),
     archiveOrder: db.prepare(`INSERT INTO service_deleted_orders (id, number, document, deleted_at)
@@ -619,8 +630,7 @@ export function createWorkspace(databasePath, {
   function assignedForPhotos(order, employeeId, masterOnly) {
     if (!employeeId || ['delivered', 'cancelled'].includes(storedOrderStatus(order))) return false;
     return order.employeeId === employeeId || order.detailPerformers?.some((performer) => performer.employeeId === employeeId) ||
-      order.items?.some((line) =>
-      line.employeeId === employeeId && (masterOnly ? isMasterTask(line) : line.approval !== 'declined'));
+      order.items?.some((line) => line.employeeId === employeeId && (masterOnly ? isMasterTask(line) : line.approval !== 'declined'));
   }
 
   const serviceRecords = createServiceRecords(db, branchEnterprise === 'wash' ? washEmployeeExists : serviceEmployeeExists, activeBranchEmployee);
@@ -2706,7 +2716,7 @@ export function createWorkspace(databasePath, {
       scheduledAt: order.scheduledAt ?? null, promisedAt: order.promisedAt ?? null,
       items: items.map((line) => ({
         id: line.id, name: line.name, quantity: line.quantity ?? 1, minutes: storedDurationMinutes(line.duration) || null,
-        bodyPart: partNames.get(line.bodyPartId) ?? line.partName ?? '',
+        ...(partNames && { bodyPart: partNames.get(line.bodyPartId) ?? line.partName ?? '' }),
       })),
     };
   }
@@ -2818,17 +2828,88 @@ export function createWorkspace(databasePath, {
     return { orderId, assignmentId, completedAt };
   }
 
+  function readDetailingStaffFinance(employeeId, now, options) {
+    const { staff, months } = staffScopes.service;
+    return employeePayrollFinance({
+      orders: statements.detailingStaffPayrollOrders.all({ employeeId }).map(orderFromRow),
+      employeeMotivationAccruals: [...months.entries(), ...staff.accruals()],
+      employeePayouts: staff.payouts(),
+    }, employeeId, now, options);
+  }
+
+  function detailingStaffIntakePhotos(order) {
+    return detailingGeneralPhotos(orderPhotos.list(order.id), order.detailDefects ?? []);
+  }
+
+  function projectDetailingStaffOrder(order, employeeId, bays, earnings) {
+    const photos = detailingStaffIntakePhotos(order);
+    const cover = photos.find(({ name }) => /^(?:перед|спереди)(?=$|[\s\p{P}])/iu.test(name)) ??
+      photos.find(({ name }) => /^весь автомобиль(?=$|[\s\p{P}])/iu.test(name)) ?? photos[0];
+    const materials = (order.items ?? []).filter(({ kind, approval }) =>
+      (kind === 'part' || kind === 'consumable') && (!approval || approval === 'approved'));
+    return {
+      ...projectServiceStaffOrder(order, employeeId, bays),
+      earnings,
+      photo: cover ? { id: cover.id, hasPreview: cover.hasPreview } : null,
+      inspection: order.inspection ?? '',
+      defects: (order.detailDefects ?? []).map(({ id, type, zone, note }) => ({ id, type, view: zone, comment: note ?? '' })),
+      materials: materials.map(({ id, name, quantity, stockUnit }) => ({
+        id, name, quantity: quantity ?? 1, unit: stockUnit ?? '',
+      })),
+    };
+  }
+
+  function sendDetailingStaffOrderPhoto(response, employeeId, orderId, photoId, preview) {
+    const photo = transact(() => {
+      const order = getOrder('service', orderId);
+      if (!assignedForPhotos(order, employeeId, true) || !detailingStaffIntakePhotos(order).some(({ id }) => id === photoId)) {
+        throw new RequestError(404, 'Фотография не найдена.');
+      }
+      return orderPhotos.get(orderId, photoId, { preview });
+    }, { readOnly: true });
+    return sendPhotoContent(response, photo);
+  }
+
+  const projectStaffShift = ({ id, startsAt, endsAt, status }) => ({ id, startsAt, endsAt, status });
+
+  function detailingStaffSchedule(employeeId, { from, to }) {
+    return transact(() => {
+      const startsAt = new Date(`${from}T00:00:00+03:00`).toISOString();
+      const endsBefore = new Date(Date.parse(`${to}T00:00:00+03:00`) + 86_400_000).toISOString();
+      const shifts = serviceRecords.teamShifts(employeeId, startsAt, endsBefore, { includeOverlapping: true }).map(projectStaffShift);
+      return { from, to, shifts };
+    }, { readOnly: true });
+  }
+
   function detailingStaffSnapshot(employeeId) {
     return transact(() => {
       const employee = serviceEmployeeProfile(employeeId);
       if (!employee || employee.dismissedAt) throw new RequestError(401, 'Войдите по номеру телефона и паролю.');
-      const { id, name } = employee;
-      const orders = statements.photoOrders.all().map(orderFromRow)
-        .filter((order) => assignedForPhotos(order, employeeId))
-        .map(({ id, number, vehicle, plate, status, scheduledAt, promisedAt }) =>
-          ({ id, number, vehicle, plate, status, scheduledAt, promisedAt }));
-      return { employee: { id, name }, orders };
+      const { id, name, position, phone } = employee;
+      const bays = serviceStaffBays();
+      const currentOrders = statements.staffPhotoOrders.all({ employeeId }).map(orderFromRow)
+        .filter((order) => assignedForPhotos(order, employeeId, true));
+      const employees = new Map([[employeeId, employee]]);
+      const schemes = new Map(staffScopes.service.staff.groups().map((scheme) => [scheme.id, scheme]));
+      const now = new Date().toISOString();
+      const orders = currentOrders.map((order) => {
+        for (const { employeeId: performerId, payMode } of order.detailPerformers ?? []) {
+          if (payMode === 'motivation' && !employees.has(performerId)) {
+            employees.set(performerId, serviceEmployeeProfile(performerId));
+          }
+        }
+        const earnings = detailingOrderEarnings(order, employeeId, employees, schemes, now);
+        return projectDetailingStaffOrder(order, employeeId, bays, earnings);
+      });
+      const finance = readDetailingStaffFinance(employeeId, now);
+      const shifts = serviceRecords.teamShifts(employeeId, '', '\uffff').map(projectStaffShift);
+      const scheduleRevision = createHash('sha256').update(JSON.stringify(shifts)).digest('base64url');
+      return { employee: { id, name, position: position ?? '', phone: phone ?? '' }, orders, finance, scheduleRevision };
     }, { readOnly: true });
+  }
+
+  function detailingStaffFinance(employeeId, now, options) {
+    return transact(() => readDetailingStaffFinance(employeeId, now, options), { readOnly: true });
   }
 
   function handoffInspectionOrder(orderId) {
@@ -3968,6 +4049,7 @@ export function createWorkspace(databasePath, {
           if (changed) audit(enterprise, saved.id, 'staff.accrual_recorded', { employeeId: saved.employeeId, basis: saved.basis, actor }, now);
           return saved;
         });
+        if (detailing) wakeNotificationStreams();
         return sendJson(response, 201, record);
       }
       if (pathname === '/api/employee-payouts/settle' && method === 'POST') {
@@ -3996,6 +4078,7 @@ export function createWorkspace(databasePath, {
           if (changed) audit(enterprise, saved.id, id ? 'staff.payout_voided' : 'staff.payout_recorded', { employeeId: saved.employeeId, actor }, now);
           return saved;
         });
+        if (detailing) wakeNotificationStreams();
         return sendJson(response, id ? 200 : 201, record);
       }
       const employeeShift = /^\/api\/employee-shifts(?:\/([\w-]+))?$/.exec(pathname);
@@ -4020,6 +4103,7 @@ export function createWorkspace(databasePath, {
           }
           return serviceRecords.saveShift(id, input);
         });
+        if (detailing) wakeNotificationStreams();
         return sendJson(response, id ? 200 : 201, shift);
       }
       if (pathname === '/api/inventory/supplier-returns' && method === 'POST') {
@@ -4580,7 +4664,7 @@ export function createWorkspace(databasePath, {
     refreshMaxOwnership: () => maxConnection?.refreshOwnership(),
     exolveLiveProfile: exolve.profile,
     washBoxes, saveWashBoxes, servicePosts, saveServicePosts, readWorkplaces, saveWorkplaces, ...washLive, ...staffAuth?.api,
-    ...(detailing && { detailingStaffSnapshot }),
+    ...(detailing && { detailingStaffSnapshot, detailingStaffFinance, detailingStaffSchedule, sendDetailingStaffOrderPhoto }),
     ...(inspectionRevision && { inspectionRevision }),
     ...(inspectionAuth && { inspectionDevice: {
       account: inspectionAuth.account, saveAccount: inspectionAuth.saveAccount,

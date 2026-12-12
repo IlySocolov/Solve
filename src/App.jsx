@@ -2423,7 +2423,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                 staffAppBranchId={canManageCatalog ? tenant?.branch.id : undefined} onStaffAccessSaved={toast}
                 onSaveEmployee={canManageCatalog ? (fields, id) => saveCatalog('employees', fields, id) : undefined}
                 onSaveAccrual={canManageCatalog && canViewFinancials ? saveStaffAccrual : undefined}
-                onSettlePayroll={canManageCatalog && canViewFinancials ? settleStaffPayroll : undefined}
+                onSettlePayroll={canManageCatalog && canViewFinancials && !state.manualWashPayrollDisabled ? settleStaffPayroll : undefined}
                 onSaveAutoPayroll={canManageCatalog && canViewFinancials ? saveWashCheckoutSettings : undefined}
                 staffMotivationEndpoint={staffMotivationEndpoint} onStaffMotivationChanged={refreshWorkspace}
                 onSaveMotivation={canManageCatalog ? (fields, id) => saveStaff('staffGroups', { ...fields, enterprise: 'wash' }, id) : undefined}

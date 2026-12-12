@@ -48,7 +48,7 @@ function ServiceOption({ service, item, disabled, unavailable, onPick, onDecreas
       disabled={disabled || (repeatable && !unavailable && selected && quantity >= maxQuantity)} onClick={onPick}>
       <span className="wash-selection-title">
         <strong>{display.name}</strong>
-        <small>{money(display.price)} · {formatWashDuration(display.duration)}</small>
+        <small><span className="wash-number">{money(display.price)}</span> · {formatWashDuration(display.duration)}</small>
       </span>
       <span className="wash-selection-count">×{quantity}</span>
     </button>
@@ -344,7 +344,7 @@ export function WashIntakeSteps({ state, intake, restored, draftRef, onDraftChan
       {error && <p className="wash-intake-steps-error" role="alert">{error}</p>}
       {(staleItem || invalidStock) && <p className="wash-intake-steps-error" role="alert">{invalidServices}</p>}
       <div className="wash-intake-steps-summary" role="status" aria-atomic="true">
-        <span>Итого</span><strong>{money(totals.total)}</strong><span>{formatWashDuration(minutes)}</span>
+        <span>Итого</span><strong className="wash-number">{money(totals.total)}</strong><span>{formatWashDuration(minutes)}</span>
       </div>
       {!finalStep ? <button key="next" type="button" className="btn solid" disabled={busy || locked || !category || Boolean(invalidServices)} onClick={(event) => {
         event.preventDefault()

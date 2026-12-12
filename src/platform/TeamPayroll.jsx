@@ -12,7 +12,7 @@ const payrollFields = [
 
 function PayrollAmounts({ amounts }) {
   return <dl className="tc-team-payroll-amounts">
-    {payrollFields.map(([key, label]) => <div key={key}>
+    {payrollFields.filter(([key]) => key !== 'amountKopecks' || !amounts.manualWashPayrollDisabled).map(([key, label]) => <div key={key}>
       <dt>{label}</dt><dd>{moneyLabel(amounts[key])}</dd>
     </div>)}
   </dl>
@@ -128,7 +128,8 @@ function RecordPayout({ manager, branch, readRevision, unavailable, onRecord }) 
 
 function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, onManageMember, readRevision, unavailable, onRecord }) {
   const linkedBranches = manager.branches.filter(({ employeeId }) => employeeId)
-  const amountKopecks = linkedBranches.reduce((sum, branch) => sum + branch.amountKopecks, 0)
+  const payableBranches = linkedBranches.filter(branch => !branch.manualWashPayrollDisabled)
+  const amountKopecks = payableBranches.reduce((sum, branch) => sum + branch.amountKopecks, 0)
   return <li className="tc-team-payroll-manager">
     <header>
       <div className="tc-team-payroll-identity">
@@ -142,7 +143,7 @@ function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, on
           Начисления и выплаты
         </button>}
       </div>
-      {manager.branches.length > 1 && linkedBranches.length > 0 && <dl className="tc-team-payroll-total">
+      {manager.branches.length > 1 && payableBranches.length > 0 && <dl className="tc-team-payroll-total">
         <dt>Всего к выплате</dt><dd>{moneyLabel(amountKopecks)}</dd>
       </dl>}
     </header>
@@ -152,7 +153,8 @@ function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, on
         <strong>{branch.branchName}</strong>
         {branch.employeeId ? <>
           <PayrollAmounts amounts={branch} />
-          {canRecord && <RecordPayout manager={manager} branch={branch} readRevision={readRevision} unavailable={unavailable} onRecord={onRecord} />}
+          {canRecord && !branch.manualWashPayrollDisabled &&
+            <RecordPayout manager={manager} branch={branch} readRevision={readRevision} unavailable={unavailable} onRecord={onRecord} />}
         </> : <div className="tc-team-payroll-unlinked">
           <p className="tc-muted">Карточка сотрудника не привязана.</p>
           {canLink && <button type="button" className="tc-button" onClick={() => onLink(manager.memberId)}>Связать карточку</button>}

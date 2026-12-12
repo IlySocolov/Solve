@@ -19,12 +19,12 @@
   min-inline-size: 0;
   max-inline-size: 420px;
 }
-.wash-clients-table-scroll { min-inline-size: 0; overflow-x: auto; scrollbar-color: var(--line-2) transparent; }
+.wash-clients-table-scroll { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; scrollbar-color: var(--line-2) transparent; }
 
 .wash-clients-table {
   inline-size: 100%;
   min-inline-size: 960px;
-  table-layout: fixed;
+  table-layout: auto;
   border-collapse: separate;
   border-spacing: 0;
 }
@@ -56,6 +56,8 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+.wash-clients-table tbody :is(td:nth-child(n + 4), .wash-workspace-plate) { white-space: nowrap; }
 
 .wash-clients-table :is(th, td):first-child {
   position: sticky;

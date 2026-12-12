@@ -18,7 +18,21 @@
 .wash-finance-report-paper header img { flex: 0 0 auto; }
 
 .wash-finance-report-paper .crm-finance-report-summary {
-  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
+}
+
+.wash-finance-report-paper .crm-finance-report-summary > div {
+  container-type: inline-size;
+}
+
+.wash-finance-report-paper .crm-finance-report-summary dt {
+  min-block-size: 2lh;
+}
+
+.wash-finance-report-paper .crm-finance-report-summary dd {
+  font-size: min(1.2em, calc(100cqi / var(--wash-finance-value-width)));
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .wash-finance-report-paper .crm-finance-report-summary div:last-child {
@@ -30,16 +44,16 @@
 .wash-finance-report-table { overscroll-behavior-x: contain; }
 .wash-finance-report-table table { font-size: .94em; }
 .wash-finance-report-table th { font-weight: 650; }
-.wash-finance-report-table :is(th, td) { vertical-align: top; }
+.wash-finance-report-paper .wash-finance-report-table :is(th, td) {
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
 
-.wash-finance-report-table .wash-finance-report-amount {
-  text-align: right;
+.wash-finance-report-table :is(.wash-finance-report-amount, .wash-finance-report-token) {
   white-space: nowrap;
 }
 
-.wash-finance-report-section:first-of-type .wash-finance-report-table :is(th, td):nth-child(2) {
-  white-space: nowrap;
-}
+.wash-finance-report-table .wash-finance-report-amount { text-align: right; }
 
 .wash-finance-report-table small {
   display: block;

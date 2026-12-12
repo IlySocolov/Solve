@@ -233,7 +233,7 @@
   gap: 7px;
   margin: 0;
 }
-.wash-staff-shell .staff-order-timer-times > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.wash-staff-shell .staff-order-timer-times > div { min-inline-size: 0; }
 .wash-staff-shell .staff-order-timer-times > div:nth-child(2) { text-align: center; }
 .wash-staff-shell .staff-order-timer-times dt { color: var(--staff-muted); font-size: 12px; }
 .wash-staff-shell .staff-order-timer-times dd {
@@ -242,6 +242,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+  white-space: nowrap;
 }
 .wash-staff-shell .staff-timer-result dt { white-space: nowrap; }
 .wash-staff-shell .staff-timer-result dd { color: var(--staff-accent); font-size: clamp(16px, 5vw, 19px); }
@@ -283,6 +284,8 @@
   gap: 7px 10px;
 }
 .wash-staff-shell .staff-plate {
+  --staff-plate-font-size: clamp(26px, 6.7vw, 32px);
+  --staff-plate-padding: 32px;
   display: inline-flex;
   align-items: stretch;
   max-inline-size: 100%;
@@ -290,14 +293,14 @@
   border-radius: 8px;
   background: #23211f;
   color: #fff6ec;
-  font-size: clamp(26px, 6.7vw, 32px);
+  font-size: min(var(--staff-plate-font-size), calc((100cqi - var(--staff-plate-padding)) / var(--staff-plate-width)));
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: .025em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.wash-staff-shell .staff-plate > span { display: grid; min-inline-size: 0; align-content: center; padding: 6px 9px; overflow-wrap: anywhere; white-space: normal; }
+.wash-staff-shell .staff-plate > span { display: grid; align-content: center; padding: 6px 9px; }
 .wash-staff-shell .staff-plate > .staff-region {
   border-inline-start: 1px solid #6d5949;
   padding-inline: 8px;
@@ -330,6 +333,7 @@
 }
 .wash-staff-shell .staff-order-card-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   min-inline-size: 0;
@@ -337,7 +341,7 @@
 }
 .wash-staff-shell .staff-order-card-footer > .staff-order-bay {
   min-inline-size: 0;
-  max-inline-size: 50%;
+  max-inline-size: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -355,7 +359,7 @@
   color: var(--wash-highlight-green);
   font-size: clamp(23px, 6.4vw, 26px);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .wash-staff-shell .staff-service-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .wash-staff-shell .staff-service-list li {
@@ -379,7 +383,9 @@
 .wash-staff-shell .staff-service-time { color: var(--staff-muted); white-space: nowrap; }
 
 .wash-staff-shell .staff-order-summary { display: grid; gap: 12px; padding: 14px; }
-.wash-staff-shell .staff-order-summary .staff-plate { font-size: clamp(30px, 8vw, 36px); }
+.wash-staff-shell :is(.staff-order-preview-caption, .staff-order-summary) { container-type: inline-size; }
+.wash-staff-shell .staff-order-summary .staff-plate { --staff-plate-font-size: clamp(30px, 8vw, 36px); }
+.wash-staff-shell .staff-order-number { white-space: nowrap; }
 .wash-staff-shell .staff-order-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -388,11 +394,8 @@
   padding-block-start: 10px;
   border-block-start: 1px solid var(--staff-border);
 }
-.wash-staff-shell .staff-order-facts:has(> .staff-order-earnings-fact) {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) fit-content(48%);
-}
 .wash-staff-shell .staff-order-earnings-fact {
-  grid-area: 1 / -2 / 2 / -1;
+  grid-column: 1 / -1;
   align-self: center;
   justify-self: end;
   text-align: end;
@@ -400,13 +403,16 @@
 .wash-staff-shell .staff-order-facts div { min-inline-size: 0; }
 .wash-staff-shell .staff-order-facts dt, .wash-staff-shell .staff-profile dt { color: var(--staff-muted); font-size: 13px; overflow-wrap: anywhere; }
 .wash-staff-shell .staff-order-facts dd, .wash-staff-shell .staff-profile dd { margin: 3px 0 0; font-weight: 700; }
+.wash-staff-shell .staff-order-facts dd { overflow-wrap: anywhere; }
+.wash-staff-shell .staff-order-facts dd > time { font-size: clamp(13px, 4vw, 16px); white-space: nowrap; }
+.wash-staff-shell .staff-order-facts .staff-order-bay { max-inline-size: 100%; white-space: normal; }
 .wash-staff-shell .staff-order-facts dd.staff-order-earnings {
   margin: 0;
   color: var(--wash-highlight-green);
   font-size: 20px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .wash-staff-shell .staff-detail-services { display: grid; gap: 11px; margin-block-start: 12px; padding: 14px; }
 .wash-staff-shell .staff-service-part,
@@ -598,10 +604,10 @@
   background: var(--staff-surface);
 }
 .wash-staff-shell .staff-earnings .staff-earnings-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(70%);
-  align-items: center;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
 }
 .wash-staff-shell .staff-earnings .staff-earnings-summary span {
   color: var(--staff-text);
@@ -610,20 +616,21 @@
   overflow-wrap: anywhere;
 }
 .wash-staff-shell .staff-earnings .staff-earnings-summary strong {
-  min-inline-size: 0;
+  margin-inline-start: auto;
   text-align: end;
   color: var(--wash-highlight-green);
   font-size: clamp(30px, 8vw, 34px);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
+.wash-staff-shell .staff-earnings-records { container-type: inline-size; }
 .wash-staff-shell .staff-earnings .staff-earnings-records h2 { margin: 0; font-size: 17px; }
 .wash-staff-shell .staff-earnings .staff-earnings-records ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .wash-staff-shell .staff-earnings .staff-earnings-records li { border-block-start: 1px solid var(--staff-border); }
 .wash-staff-shell .staff-earnings-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-inline-size: 0;
   min-block-size: 44px;
@@ -637,7 +644,11 @@
 .wash-staff-shell a.staff-earnings-entry:is(:hover, :focus-visible) { background: var(--staff-accent-soft); }
 .wash-staff-shell a.staff-earnings-entry:focus-visible { outline-offset: -2px; }
 .wash-staff-shell a.staff-earnings-entry:active { transform: scale(.985); }
-.wash-staff-shell .staff-earnings-description { min-inline-size: 0; overflow-wrap: anywhere; }
+.wash-staff-shell .staff-earnings-description { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-inline-size: 0; }
+.wash-staff-shell .staff-earnings-description > span { max-inline-size: 100%; white-space: nowrap; }
+.wash-staff-shell .staff-earnings-plate {
+  font-size: min(1em, calc((100cqi - 14px) / var(--staff-plate-width)));
+}
 .wash-staff-shell .staff-earnings-chevron {
   display: inline-block;
   margin-inline-start: 4px;
@@ -646,12 +657,12 @@
 }
 .wash-staff-shell .staff-earnings .staff-earnings-empty { color: var(--staff-muted); font-size: 13px; }
 .wash-staff-shell .staff-earnings .staff-earnings-amount {
-  min-inline-size: 0;
+  margin-inline-start: auto;
   color: var(--wash-highlight-green);
   font-size: clamp(18px, 4.7vw, 20px);
   font-variant-numeric: tabular-nums;
   text-align: end;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .wash-staff-shell .staff-earnings .staff-earnings-empty { margin: 8px 0 0; }
 .wash-staff-shell .staff-earnings .staff-earnings-error { margin: 0; color: var(--staff-accent); font-size: 14px; }
@@ -683,7 +694,7 @@
 .wash-staff-shell .staff-date-value {
   min-inline-size: 0;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .wash-staff-shell .staff-date-icon {

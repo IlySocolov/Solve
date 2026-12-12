@@ -71,12 +71,20 @@
   padding: 0;
 }
 .wash-journal-list { container: wash-journal / inline-size; min-width: 0; }
+.wash-record-token { white-space: nowrap; overflow-wrap: normal; }
+.wash-journal-grid {
+  --wash-journal-columns: minmax(0, 1.25fr) max-content minmax(min-content, 1.05fr) repeat(3, max-content);
+  display: grid;
+  grid-template-columns: var(--wash-journal-columns);
+  column-gap: clamp(6px, 1.1vw, 15px);
+}
 .wash-journal-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(94px, .75fr) minmax(0, 1.05fr) minmax(0, .95fr) minmax(0, .85fr) minmax(0, .65fr);
-  grid-template-areas: 'vehicle plate client status created total';
+  grid-column: 1 / -1;
+  grid-template-columns: var(--wash-journal-columns);
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 7px clamp(6px, 1.1vw, 15px);
+  row-gap: 7px;
   width: 100%;
   min-width: 0;
   border: 0;
@@ -91,30 +99,40 @@ button.wash-journal-row:is(:hover, :focus-visible) { background: var(--soft); }
 .wash-journal-labels { border-block-start: 0; padding-block: 8px; color: var(--muted); font-size: .88rem; }
 .wash-journal-labels > :last-child { text-align: end; }
 .wash-journal-row small { display: block; margin-block-start: 3px; color: var(--muted); }
-.wash-journal-vehicle { grid-area: vehicle; }
-.wash-journal-plate { grid-area: plate; }
-.wash-journal-plate .crm-plate { max-width: 100%; white-space: normal; }
-.wash-journal-client { grid-area: client; }
-.wash-journal-status { grid-area: status; text-align: start; }
-.wash-journal-status .crm-badge { max-width: 100%; white-space: normal; }
-.wash-journal-created { grid-area: created; font-variant-numeric: tabular-nums; }
-.wash-journal-total { grid-area: total; text-align: end; font-variant-numeric: tabular-nums; }
+.wash-journal-vehicle { grid-column: 1; }
+.wash-journal-plate { grid-column: 2; }
+.wash-journal-client { grid-column: 3; }
+.wash-journal-status { grid-column: 4; text-align: start; }
+.wash-journal-created { grid-column: 5; font-variant-numeric: tabular-nums; }
+.wash-journal-total { grid-column: 6; text-align: end; font-variant-numeric: tabular-nums; }
+.wash-journal-row :is(.wash-journal-plate, .wash-journal-created, .wash-journal-total) { white-space: nowrap; }
 
-@container wash-journal (max-width: 670px) {
-  .wash-journal-row {
-    grid-template-columns: minmax(0, 1.35fr) minmax(90px, .85fr) minmax(0, .9fr) minmax(0, .65fr);
-    grid-template-areas: 'vehicle plate status total' 'client client created created';
+@container wash-journal (max-width: 880px) {
+  .wash-journal-grid {
+    --wash-journal-columns: minmax(0, 1fr) repeat(3, max-content);
   }
   .wash-journal-labels { display: none; }
-  .wash-journal-created { text-align: end; color: var(--muted); }
+  .wash-journal-status { grid-area: 1 / 3; }
+  .wash-journal-total { grid-area: 1 / 4; }
+  .wash-journal-client { grid-area: 2 / 1 / auto / 3; }
+  .wash-journal-created { grid-area: 2 / 3 / auto / 5; text-align: end; color: var(--muted); }
 }
-@container wash-journal (max-width: 425px) {
-  .wash-journal-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'vehicle plate' 'status total' 'client created';
-    padding-block: 11px;
+@container wash-journal (max-width: 570px) {
+  .wash-journal-grid { --wash-journal-columns: minmax(0, 1fr) max-content; }
+  .wash-journal-row { padding-block: 11px; }
+  .wash-journal-plate { grid-area: 1 / 2; justify-self: end; }
+  .wash-journal-status { grid-area: 2 / 1; }
+  .wash-journal-total { grid-area: 2 / 2; }
+  .wash-journal-client { grid-area: 3 / 1 / auto / 3; }
+  .wash-journal-created { grid-area: 4 / 1 / auto / 3; }
+}
+@container wash-journal (max-width: 260px) {
+  .wash-journal-grid { --wash-journal-columns: minmax(0, 1fr); }
+  .wash-journal-row :is(.wash-journal-plate, .wash-journal-status, .wash-journal-total, .wash-journal-client, .wash-journal-created) {
+    grid-area: auto / 1;
+    justify-self: start;
+    text-align: start;
   }
-  .wash-journal-plate { justify-self: end; }
 }
 
 .crm-order-table-wrap {
@@ -618,26 +636,48 @@ button.wash-journal-row:is(:hover, :focus-visible) { background: var(--soft); }
   font-variant-numeric: tabular-nums;
 }
 .crm-app[data-enterprise='wash'] .crm-finance-period > .btn { margin-inline-start: auto; }
-.crm-app[data-enterprise='wash'] .crm-finance-summary {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.crm-app[data-enterprise='wash'] .wash-finance-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.75rem), 1fr));
 }
-.crm-app[data-enterprise='wash'] .crm-finance-summary strong {
-  overflow-wrap: anywhere;
+.wash-finance-summary .crm-metric {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  container-type: inline-size;
+}
+.wash-finance-summary .crm-metric p {
+  min-block-size: 2lh;
+  margin: 0;
+  font-size: min(.9375rem, 7.7cqi);
+  overflow-wrap: normal;
+}
+.wash-finance-summary .crm-metric strong {
+  font-size: min(2.375rem, 17cqi, calc(100cqi / var(--wash-finance-value-width)));
+  line-height: 1.16;
+}
+.wash-finance-summary .crm-metric strong,
+.wash-finance-grid .crm-money-row > strong {
+  overflow-wrap: normal;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 1280px) {
-  .crm-app[data-enterprise='wash'] .crm-finance-summary {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.wash-finance-grid .crm-money-row { container-type: inline-size; }
+.wash-finance-grid .crm-money-row > span { min-inline-size: 0; }
+.wash-finance-grid .crm-money-row > strong {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  font-size: min(1em, calc(59cqi / var(--wash-finance-value-width)));
 }
-@media (max-width: 1080px), (pointer: coarse) {
-  .crm-app[data-enterprise='wash'] .crm-finance-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+@media (max-width: 34rem) {
+  .wash-finance-summary .crm-metric {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: 10px;
   }
-}
-@media (max-width: 630px) {
-  .crm-app[data-enterprise='wash'] .crm-finance-summary {
-    grid-template-columns: minmax(0, 1fr);
+  .wash-finance-summary .crm-metric p { min-block-size: 0; font-size: inherit; }
+  .wash-finance-summary .crm-metric strong {
+    font-size: min(1.375rem, calc(60cqi / var(--wash-finance-value-width)));
   }
 }
 
