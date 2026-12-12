@@ -88,7 +88,7 @@ function AccrualCalculation({ entry }) {
   </div>)}</dl> : '—'
 }
 
-function AccrualTable({ rows, branches, onRecord }) {
+function AccrualTable({ rows, branches, onRecord, canOpenOrders }) {
   const branchNames = new Map(branches.map(({ id, name }) => [id, name]))
   const showOrders = rows.some(({ orderNumber, orderId }) => orderNumber || orderId)
   const columns = ['Основание', accrualColumn.date, accrualColumn.branch,
@@ -115,7 +115,7 @@ function AccrualTable({ rows, branches, onRecord }) {
           </td>
           <td role="cell" data-label={accrualColumn.branch}>{branchNames.get(entry.branchId) ?? '—'}</td>
           {showOrders && <td role="cell" data-label={accrualColumn.order}>
-            {entry.orderId ? <button type="button" className="tc-finance-record-link" aria-haspopup="dialog"
+            {entry.orderId && canOpenOrders ? <button type="button" className="tc-finance-record-link" aria-haspopup="dialog"
               aria-label={entry.orderNumber ? `Открыть заказ № ${entry.orderNumber}` : 'Открыть заказ'}
               onClick={() => onRecord('order', entry)}>
               {entry.orderNumber ? `№ ${entry.orderNumber}` : 'Заказ'} <Icon name="chevRight" size={14} />
@@ -152,23 +152,25 @@ function Pagination({ report, go, label }) {
   </nav>
 }
 
-function PayoutHistory({ base, initialEmployee, payoutRevision }) {
+function PayoutHistory({ base, initialEmployee, payoutRevision, personal }) {
   const periods = payoutPeriods()
   const [filters, setFilters] = useState(() => ({ from: periods[0].from, to: periods[0].to, branch: '', employee: initialEmployee ?? '', page: 1 }))
   const [accrualTarget, setAccrualTarget] = useState(null)
+  const [personalJournal, setPersonalJournal] = useState('accruals')
   const [record, setRecord] = useState(null)
   const [snapshot, setSnapshot] = useState({ lookups: emptyLookups })
   const [revision, setRevision] = useState(0)
   const heading = useRef(null)
   const { from, to, branch, employee, page } = filters
-  const accruals = Boolean(accrualTarget)
+  const accruals = personal ? personalJournal === 'accruals' : Boolean(accrualTarget)
   const journal = accruals ? 'accruals' : 'payouts'
   const entryLabel = accruals ? 'начислений' : 'выплат'
   const selectedEmployee = accrualTarget?.id ?? employee
   const query = new URLSearchParams({ from, to, page: accrualTarget?.page ?? page })
   if (branch) query.set('branch', branch)
-  if (selectedEmployee) query.set('employee', selectedEmployee)
-  const endpoint = from && to && from <= to ? `/api${base}/finance/${journal}?${query}` : ''
+  if (personal) query.set('kind', journal)
+  else if (selectedEmployee) query.set('employee', selectedEmployee)
+  const endpoint = from && to && from <= to ? `/api${base}/finance/${personal ? 'personal' : journal}?${query}` : ''
   const current = endpoint && snapshot.endpoint === endpoint && snapshot.revision === revision ? snapshot : null
   const report = current?.report
   const { branches, employees } = snapshot.lookups
@@ -245,22 +247,31 @@ function PayoutHistory({ base, initialEmployee, payoutRevision }) {
   }
 
   function goToPage(value) {
-    if (accruals) setAccrualTarget((current) => current && { ...current, page: value })
+    if (accrualTarget) setAccrualTarget((current) => current && { ...current, page: value })
     else setFilters((previous) => ({ ...previous, page: value }))
   }
 
-  return <section className="tc-panel tc-payout-history" aria-label="Журнал выплат сотрудникам">
+  function choosePersonalJournal(value) {
+    setPersonalJournal(value)
+    filter({})
+  }
+
+  return <section className="tc-panel tc-payout-history" aria-label={personal ? 'Моя зарплата' : 'Журнал выплат сотрудникам'}>
     <div className="tc-payout-title">
       <div>
-        <h2 ref={heading} tabIndex={-1}>{accruals ? 'Начисления' : 'Журнал выплат'}</h2>
+        <h2 ref={heading} tabIndex={-1}>{personal ? 'Моя зарплата' : accruals ? 'Начисления' : 'Журнал выплат'}</h2>
         {accruals && employeeDetails?.name && <p className="tc-muted tc-payout-person">
           {employeeDetails.name}{employeeDetails.position ? ` · ${employeeDetails.position}` : ''}
         </p>}
       </div>
-      {accruals ? <button className="tc-button" type="button" onClick={backToPayouts}><Icon name="chevLeft" size={15} />К выплатам</button>
+      {!personal && (accruals ? <button className="tc-button" type="button" onClick={backToPayouts}><Icon name="chevLeft" size={15} />К выплатам</button>
         : Boolean(employee) && <button className="tc-button" type="button"
-          onClick={() => openAccruals(employeeDetails ?? { id: employee })}>Начисления</button>}
+          onClick={() => openAccruals(employeeDetails ?? { id: employee })}>Начисления</button>)}
     </div>
+    {personal && <nav className="tc-subnav" aria-label="Личная зарплата">
+      <button type="button" aria-current={accruals ? 'page' : undefined} onClick={() => choosePersonalJournal('accruals')}>Начисления</button>
+      <button type="button" aria-current={!accruals ? 'page' : undefined} onClick={() => choosePersonalJournal('payouts')}>Выплаты</button>
+    </nav>}
     <div className="tc-payout-periods" role="group" aria-label="Быстрый выбор периода">
       {periods.map((period) => <button key={period.label} className="tc-button" type="button" aria-pressed={from === period.from && to === period.to}
         onClick={() => filter({ from: period.from, to: period.to })}>{period.label}</button>)}
@@ -272,12 +283,12 @@ function PayoutHistory({ base, initialEmployee, payoutRevision }) {
         <option value="">Все филиалы</option>
         {branches.map(({ id, name, status }) => <option key={id} value={id}>{name}{status === 'archived' ? ' · архив' : ''}</option>)}
       </TenantSelect>
-      <TenantSelect label="Сотрудник" name="payoutEmployee" value={selectedEmployee} onChange={chooseEmployee}>
+      {!personal && <TenantSelect label="Сотрудник" name="payoutEmployee" value={selectedEmployee} onChange={chooseEmployee}>
         <option value="">Все сотрудники</option>
         {Boolean(selectedEmployee) && !employeeOptions.some(({ id }) => id === selectedEmployee) &&
           <option value={selectedEmployee}>{employeeDetails?.name || 'Выбранный сотрудник'}</option>}
         {employeeOptions.map(({ id, name, position }) => <option key={id} value={id}>{name}{position ? ` · ${position}` : ''}</option>)}
-      </TenantSelect>
+      </TenantSelect>}
     </div>
     {!endpoint && <p className="tc-error" role="alert">{from && to ? 'Начало периода должно быть раньше окончания или совпадать с ним.' : 'Укажите обе даты периода.'}</p>}
     {current?.error && <div className="tc-payout-error">
@@ -286,22 +297,28 @@ function PayoutHistory({ base, initialEmployee, payoutRevision }) {
     </div>}
     {endpoint && !current && <p className="tc-muted" role="status">Загружаем журнал {entryLabel}…</p>}
     {report && <>
+      {personal && report.balance && <dl className="tc-payout-totals" aria-label="Расчёты за всё время">
+        <div><dt>Начислено всего</dt><dd>{moneyLabel(report.balance.accruedKopecks)}</dd></div>
+        <div><dt>Выплачено всего</dt><dd>{moneyLabel(report.balance.paidKopecks)}</dd></div>
+        <div><dt>Осталось к выплате</dt><dd>{moneyLabel(report.balance.amountKopecks)}</dd></div>
+      </dl>}
       <dl className="tc-payout-totals" aria-label="Итог по выбранным фильтрам">
         <div><dt>Всего {entryLabel}</dt><dd>{countLabel(report.totals.count)}</dd></div>
         <div><dt>Сумма {entryLabel}</dt><dd>{moneyLabel(report.totals.amountKopecks)}</dd></div>
       </dl>
-      {report.rows.length > 0 && (accruals ? <AccrualTable rows={report.rows} branches={branches} onRecord={openRecord} />
-        : <PayoutTable rows={report.rows} branches={branches} onEmployee={openAccruals} onRecord={openRecord} />)}
+      {report.rows.length > 0 && (accruals ? <AccrualTable rows={report.rows} branches={branches} onRecord={openRecord} canOpenOrders={!personal} />
+        : <PayoutTable rows={report.rows} branches={branches} onEmployee={personal ? undefined : openAccruals} onRecord={openRecord} />)}
       {report.rows.length === 0 && <p className="tc-muted">
         {report.totals.count ? `На этой странице ${entryLabel} больше нет.` : `За выбранный период ${entryLabel} нет.`}
       </p>}
       <Pagination report={report} go={goToPage} label={`Страницы журнала ${entryLabel}`} />
     </>}
     {record && <OwnerFinanceRecordDialog base={base} record={record} onClose={() => setRecord(null)}
-      onOpenAccruals={openPayoutAccruals} onOpenOrder={(entry) => openRecord('order', entry)} />}
+      onOpenAccruals={personal ? undefined : openPayoutAccruals} onOpenOrder={personal ? undefined : (entry) => openRecord('order', entry)} />}
   </section>
 }
 
-export default function OwnerPayoutHistory({ base, initialEmployee, payoutRevision }) {
-  return <PayoutHistory key={`${base}:${initialEmployee ?? ''}`} base={base} initialEmployee={initialEmployee} payoutRevision={payoutRevision} />
+export default function OwnerPayoutHistory({ base, initialEmployee, payoutRevision, personal = false }) {
+  return <PayoutHistory key={`${base}:${personal}:${initialEmployee ?? ''}`} base={base} initialEmployee={initialEmployee}
+    payoutRevision={payoutRevision} personal={personal} />
 }

@@ -38,16 +38,17 @@ function channelKey(method) {
   return Object.hasOwn(CHANNELS, key) ? key : 'other'
 }
 
-function washFinanceChannels(payments, sbpEnabled) {
+function washFinanceChannels(payments, { cardEnabled, sbpEnabled }) {
   const byMethod = Map.groupBy(payments, ({ method }) => channelKey(method))
+  const enabledPaymentChannels = { card: cardEnabled, sbp: sbpEnabled, other: false }
   return Object.entries(CHANNELS).flatMap(([key, name]) => {
     const entries = byMethod.get(key) ?? []
-    if (!entries.length && (key === 'other' || key === 'sbp' && !sbpEnabled)) return []
+    if (!entries.length && enabledPaymentChannels[key] === false) return []
     return [{ name, amount: sumKopecks(entries) / 100, count: entries.length }]
   })
 }
 
-export function washFinanceSummary({ payments, salary, employeeNames, expenses, sbpEnabled = true }) {
+export function washFinanceSummary({ payments, salary, payrollTotal, employeeNames, expenses, cardEnabled = false, sbpEnabled = false }) {
   const groupedSalaries = Array.from(Map.groupBy(salary, ({ employeeId }) => employeeId), ([id, entries]) => ({
     id,
     name: employeeNames.get(id) || archivedEmployee,
@@ -55,10 +56,10 @@ export function washFinanceSummary({ payments, salary, employeeNames, expenses, 
   })).sort((a, b) => b.kopecks - a.kopecks || a.name.localeCompare(b.name, 'ru'))
   const received = sumKopecks(payments)
   const operatingExpenses = sumKopecks(expenses)
-  const salaryTotal = groupedSalaries.reduce((sum, employee) => sum + employee.kopecks, 0)
+  const salaryTotal = payrollTotal == null ? groupedSalaries.reduce((sum, employee) => sum + employee.kopecks, 0) : kopecks(payrollTotal)
   const expenseTotal = operatingExpenses + salaryTotal
   return {
-    channels: washFinanceChannels(payments, sbpEnabled),
+    channels: washFinanceChannels(payments, { cardEnabled, sbpEnabled }),
     salaries: groupedSalaries.map(({ id, name, kopecks }) => ({ id, name, amount: kopecks / 100 })),
     received: received / 100,
     operatingExpenses: operatingExpenses / 100,

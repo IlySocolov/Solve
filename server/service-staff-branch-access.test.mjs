@@ -46,6 +46,8 @@ async function fixture(t) {
     branch.id, createWorkspace(':memory:', { branchEnterprise: branch.enterprise }),
   ]));
   memberships.set('manager-a', { tenant: first, role: 'manager', branchIds: [a.id] });
+  memberships.set('manager-detailing', { tenant: first, role: 'manager', branchIds: [detailing.id] });
+  memberships.set('administrator-detailing', { tenant: first, role: 'administrator', branchIds: [detailing.id] });
   memberships.set('receptionist-a', { tenant: first, role: 'receptionist', branchIds: [a.id] });
   memberships.set('photo-a', { tenant: first, role: 'photo_staff', branchIds: [a.id], employeeLinks: { [a.id]: employeeId } });
   memberships.set('receptionist-detailing', { tenant: first, role: 'receptionist', branchIds: [detailing.id] });
@@ -161,9 +163,10 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
   await read(crm(a), 'staff-wash', 404);
   await read(crm(a), 'accountant', 403);
   await read(crm(a), 'photo-a', 403);
+  await read(crm(detailing), 'receptionist-detailing', 403);
 
   let serviceSession;
-  for (const [branch, cookie] of [[a, 'photo-a'], [detailing, 'receptionist-detailing'], [wash, 'staff-wash']]) {
+  for (const [branch, cookie] of [[a, 'photo-a'], [detailing, 'manager-detailing'], [wash, 'staff-wash']]) {
     const isWash = branch.enterprise === 'wash';
     const label = isWash ? 'Бокс' : 'Пост';
     const changedCode = isWash ? 'WASH_BOXES_CHANGED' : 'SERVICE_POSTS_CHANGED';
@@ -183,6 +186,11 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
     assert.deepEqual(initial, { enterprise: branch.enterprise, workplaces: initial.workplaces, revision: initial.revision, canWrite: true });
     assert.match(initial.revision, /^[a-f\d]{64}$/);
     assert.deepEqual(await read(staff(branch), pinSession), initial);
+    if (branch === detailing) {
+      assert.deepEqual(await read(crm(branch), 'administrator-detailing'), { ...initial, canWrite: false });
+      await update(crm(branch), 'administrator-detailing', initial.revision, initial.workplaces, 403);
+      await update(crm(branch), 'receptionist-detailing', initial.revision, initial.workplaces, 403);
+    }
     await update(crm(branch), cookie, undefined, initial.workplaces, 400);
     await update(staff(branch), pinSession, initial.revision, [{ name: label }], 400);
 
@@ -239,7 +247,7 @@ test('workplace settings share CRM and PIN access within a branch and preserve i
 
 test('service and detailing can remove posts while preserving order history and other edits', async (t) => {
   const { a, b, detailing, wash, first, call, order, workspaces, readOnly } = await fixture(t);
-  for (const [branch, cookie] of [[a, 'manager-a'], [detailing, 'receptionist-detailing']]) {
+  for (const [branch, cookie] of [[a, 'manager-a'], [detailing, 'manager-detailing']]) {
     const path = workspaceApi(first, branch) + '/workplaces';
     const read = async () => (await call(path, 200, { cookie })).data;
     const save = async (revision, workplaces, removedIds, status = 200, target = path) =>

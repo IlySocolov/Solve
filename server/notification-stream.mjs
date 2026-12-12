@@ -19,16 +19,18 @@ export function createWorkspaceRevision(db) {
   };
 }
 
-export function wakeNotificationStreams() {
-  for (const check of activeStreams.keys()) void check();
+export function wakeNotificationStreams(wakeKey) {
+  for (const [check, stream] of activeStreams) {
+    if (wakeKey === undefined || stream.wakeKey === wakeKey) void check();
+  }
 }
 
 export function closeNotificationStreams({ stopNew = false } = {}) {
   if (stopNew) draining = true;
-  for (const close of activeStreams.values()) close();
+  for (const { close } of activeStreams.values()) close();
 }
 
-export async function sendNotificationStream(response, load, { event = 'notices', intervalMs = checkInterval, closeWhen } = {}) {
+export async function sendNotificationStream(response, load, { event = 'notices', intervalMs = checkInterval, closeWhen, wakeKey } = {}) {
   function reconnect() {
     response.writeHead(200, headers);
     response.end('retry: 2000\n\n');
@@ -48,7 +50,7 @@ export async function sendNotificationStream(response, load, { event = 'notices'
   let closed = false;
   const interval = setInterval(check, intervalMs);
   interval.unref();
-  activeStreams.set(check, finish);
+  activeStreams.set(check, { close: finish, wakeKey });
   response.once('close', cleanup);
   response.once('error', cleanup);
 

@@ -375,13 +375,11 @@ function workflowError(form, status, repair, record, profile) {
   return repair ? bookingTimeError(form, record, profile) : null
 }
 
-function encodeOrderDetails(form, repair, record, canViewFinancials, subtotal) {
+function encodeOrderDetails(form, repair, record, canViewFinancials, subtotal, canViewPayroll = canViewFinancials) {
   const fields = { ...form }
   delete fields.items
-  if (!canViewFinancials) {
-    delete fields.pieceworkCost
-    delete fields.contractorCost
-  }
+  if (!canViewPayroll) delete fields.pieceworkCost
+  if (!canViewFinancials) delete fields.contractorCost
   if (!repair) {
     delete fields.discount
     delete fields.discountMode
@@ -403,10 +401,8 @@ function encodeOrderDetails(form, repair, record, canViewFinancials, subtotal) {
       issuerCompanyId: form.issuerCompanyId || null,
       organizationId: form.organizationId || null,
       ownerId: form.organizationId ? null : form.ownerId || null,
-      ...(canViewFinancials && {
-        pieceworkCost: Number(form.pieceworkCost || 0),
-        contractorCost: Number(form.contractorCost || 0),
-      }),
+      ...(canViewPayroll && { pieceworkCost: Number(form.pieceworkCost || 0) }),
+      ...(canViewFinancials && { contractorCost: Number(form.contractorCost || 0) }),
       discountMode: form.discountMode,
       discountValue: Number(form.discount),
     } : { vehicleCategoryId: form.vehicleCategoryId || null }),
@@ -432,7 +428,7 @@ function awaitingApproval(item, previous, parts) {
     Math.round(Number(item.quantity) * 100) / 100 !== previous.quantity
 }
 
-function encodeServiceItem(item, canViewFinancials, name = serviceItemName(item)) {
+function encodeServiceItem(item, canViewFinancials, name = serviceItemName(item), canViewPayroll = canViewFinancials) {
   const stocked = hasStockLink(item)
   const service = orderItemKind(item) === 'service'
   return {
@@ -448,7 +444,7 @@ function encodeServiceItem(item, canViewFinancials, name = serviceItemName(item)
     ...(service && { duration: Number(item.duration || 0), ...(item.serviceId && { serviceId: item.serviceId }) }),
     bodyPartId: item.bodyPartId || null,
     employeeId: item.employeeId || null,
-    ...(canViewFinancials && service && {
+    ...(canViewPayroll && service && {
       pieceworkAccrued: item.pieceworkAccrued === '' || item.pieceworkAccrued == null ? null : Number(item.pieceworkAccrued),
     }),
     ...(!service && !stocked && {
@@ -465,13 +461,13 @@ function encodeServiceItem(item, canViewFinancials, name = serviceItemName(item)
   }
 }
 
-function encodeFields(form, repair, record, canViewFinancials, subtotal, parts) {
+function encodeFields(form, repair, record, canViewFinancials, subtotal, parts, canViewPayroll = canViewFinancials) {
   const saved = new Map((record?.items ?? []).map((item) => [item.id, item]))
   return {
-    ...encodeOrderDetails(form, repair, record, canViewFinancials, subtotal),
+    ...encodeOrderDetails(form, repair, record, canViewFinancials, subtotal, canViewPayroll),
     items: form.items.map((item) => {
       if (!repair) return { id: item.id, ...(item.serviceId ? { serviceId: item.serviceId } : {}), quantity: Number(item.quantity) }
-      return encodeServiceItem(item, canViewFinancials, savedServiceItemName(item, saved.get(item.id), parts))
+      return encodeServiceItem(item, canViewFinancials, savedServiceItemName(item, saved.get(item.id), parts), canViewPayroll)
     }),
   }
 }
@@ -626,7 +622,8 @@ export function WorkApproval({ item, savedItem, index, photos, loadingPhotos, or
 
 const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees, employeeId, savedItem, warehouse, issueMoment, suppliers,
   approvalPhotos, loadingApprovalPhotos, onOpenApproval, orderId, locked, onChangeItem, onRemoveItem, orderInWork, onIssueStock,
-  onIssueSupplierPart, busy, offline, formChanged, canViewFinancials = true, canCoordinateServiceShift, normalizeServiceNumbers }) {
+  onIssueSupplierPart, busy, offline, formChanged, canViewFinancials = true, canViewPayroll = canViewFinancials,
+  canCoordinateServiceShift, normalizeServiceNumbers }) {
   const onChange = (fields) => onChangeItem(item.id, fields)
   const label = 'Позиция ' + (index + 1)
   const kind = orderItemKind(item)
@@ -649,7 +646,7 @@ const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees,
     : formChanged ? 'Сначала сохраните изменения в наряде.' : ''
   const costCents = savedStock && savedItem.stockCostTotal != null ? Math.round(savedItem.stockCostTotal * 100)
     : item.costPrice != null && item.costPrice !== '' ? priceWithQuantity({ ...item, price: item.costPrice }) : null
-  const margin = costCents !== null && item.price !== ''
+  const margin = canViewPayroll && costCents !== null && item.price !== ''
     ? priceWithQuantity(item) - costCents - Math.round(Number(item.pieceworkAccrued || 0) * 100) : null
   const detailGroup = useId()
   const detailsRef = useRef(null)
@@ -661,14 +658,14 @@ const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees,
     section.querySelector('summary')?.focus({ preventScroll: true })
   }, [])
   const approvalStatus = !isBillable(item) ? approvalLabels[item.approval] : ''
-  const filledDetails = filledOrderItemDetails(item, { canViewFinancials, warehouseName: warehouse?.name, reserved, issued })
+  const filledDetails = filledOrderItemDetails(item, { canViewFinancials: canViewPayroll, warehouseName: warehouse?.name, reserved, issued })
   function openFilledDetail(event) {
     openDetail(event.currentTarget.dataset.detail)
   }
   const actions = [
     ...(kind === 'service' ? [
       { label: 'Время работы', onSelect: () => openDetail('duration') },
-      ...(canViewFinancials ? [{ label: 'Начисление мастеру', onSelect: () => openDetail('accrual') }] : []),
+      ...(canViewPayroll ? [{ label: 'Начисление мастеру', onSelect: () => openDetail('accrual') }] : []),
     ] : []),
     { label: 'Согласование', onSelect: () => openDetail('approval') },
     ...(stocked ? [{ label: 'Склад', onSelect: () => openDetail('stock') }]
@@ -709,7 +706,7 @@ const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees,
           disabled={locked || !canCoordinateServiceShift}
           onChange={(event) => onChange({ employeeId: event.target.value })}>
           <option value="">Не указан</option>
-          {employees.filter(({ id, dismissed }) => !dismissed || id === employeeId)
+          {employees.filter(({ id, dismissed, workforceAccount }) => id === employeeId || (!dismissed && !workforceAccount))
             .map(({ id, name, dismissed }) => <option key={id} value={id}>{name}{dismissed ? ' (уволен)' : ''}</option>)}
         </CrmSelect>
       </Field>
@@ -752,7 +749,7 @@ const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees,
           <summary>Прибыль до скидки</summary>
           <p className="crm-order-note">{formatAmount(margin / 100)}</p>
         </details>}
-        {canViewFinancials && kind === 'service' && <details className="crm-order-approval" name={detailGroup} data-order-item-detail="accrual">
+        {canViewPayroll && kind === 'service' && <details className="crm-order-approval" name={detailGroup} data-order-item-detail="accrual">
           <summary>{item.pieceworkAccrued ? `Начисление мастеру · ${formatAmount(Number(item.pieceworkAccrued))}` : 'Начисление мастеру'}</summary>
           <Field label="Сумма за работу, ₽">
             <input type="number" min="0" max="100000000" step="0.01" value={item.pieceworkAccrued ?? ''} disabled={locked}
@@ -774,7 +771,7 @@ const ItemFields = memo(function ItemFields({ item, index, bodyParts, employees,
   )
 })
 
-const OrderWorkGroups = memo(function OrderWorkGroups({ positions, locked, bodyParts, canViewFinancials, employees, employeeId,
+const OrderWorkGroups = memo(function OrderWorkGroups({ positions, locked, bodyParts, canViewFinancials, canViewPayroll, employees, employeeId,
   savedItems, warehouses, stockIssues, suppliers, orderId, approvalPhotos, loadingApprovalPhotos, onOpenApproval,
   orderInWork, busy, offline, formChanged, onIssueStock, onIssueSupplierPart, onChangeItem, onRemoveItem,
   canCoordinateServiceShift, normalizeServiceNumbers }) {
@@ -797,7 +794,7 @@ const OrderWorkGroups = memo(function OrderWorkGroups({ positions, locked, bodyP
         {lines.map(({ item, index }) => {
           const stocked = hasStockLink(item)
           return <ItemFields key={item.id} item={item} index={index} locked={locked} bodyParts={bodyParts}
-            canViewFinancials={canViewFinancials} employees={employees} employeeId={item.employeeId || employeeId || ''}
+            canViewFinancials={canViewFinancials} canViewPayroll={canViewPayroll} employees={employees} employeeId={item.employeeId || employeeId || ''}
             savedItem={savedItems.get(item.id)} warehouse={warehouses.get(item.stockWarehouseId)} issueMoment={stockIssues.get(item.id)}
             suppliers={suppliers} orderId={orderId} approvalPhotos={approvalPhotos}
             loadingApprovalPhotos={loadingApprovalPhotos} onOpenApproval={onOpenApproval}
@@ -1134,6 +1131,7 @@ function OrderMetaSection({ title, className, children, modal = true, defaultOpe
 export default function OrderDialog({
   enterprise, order, state, onClose, onSave, onSaveClient, onPayment, onAuthorizeEdit, onOperationalOrderUpdate, offlineService, lookupUserId,
   initialStatus = 'queued', initialDocumentType = '', preset, readOnly = false, canViewFinancials = true, canManagePayments = true,
+  canViewPayroll = canViewFinancials, canUseStock = true,
   onConfigureProfile, onDeleteOrder, onCallPhone, getOutgoingCall, sbpEnabled, staticSbpVersion, demoPayment,
   paymentCapabilities = demoPayment?.capabilities,
   terminalCheckout, sbpCheckout,
@@ -1360,7 +1358,7 @@ export default function OrderDialog({
   const showPhotos = repair && (record || photoDraftId) && orderTab === 'photos'
   const showHistory = repair && record && orderTab === 'history'
   const showPayments = repair && record && orderTab === 'payments' && canViewFinancials
-  const inventory = repair && !view && orderTab === 'order' ? state.inventory : null
+  const inventory = repair && canUseStock && !view && orderTab === 'order' ? state.inventory : null
   const prepareInventory = useCallback((inventory) => inventoryForOrder(inventory, record, form.items), [record, form.items])
   const customerOrganizations = useMemo(() => (state.organizations ?? EMPTY_LIST).filter(({ kinds }) => kinds.includes('customer')), [state.organizations])
   const suppliers = useMemo(() => (state.organizations ?? EMPTY_LIST).filter(({ kinds }) => kinds.includes('supplier')), [state.organizations])
@@ -2080,7 +2078,7 @@ export default function OrderDialog({
       setFeedback({ done: false, code: 'ORDER_VERSION_CHANGED', message: 'Наряд изменился. Проверьте текущий статус запчасти.' })
       return
     }
-    const { items } = encodeFields(form, true, record, canViewFinancials, formSubtotal, bodyParts)
+    const { items } = encodeFields(form, true, record, canViewFinancials, formSubtotal, bodyParts, canViewPayroll)
     const updatedItems = items.map((item) => item.id === overlay.item.id ? { ...item, procurementStatus: 'issued' } : item)
     const saved = await run(() => onSave({ items: updatedItems, expectedUpdatedAt: overlay.revision }, orderId, { quiet: true }),
       'Запчасть выдана в работу', true, (error) => resolveOrderError(error, { kind: 'save', nextStatus: status }))
@@ -2218,7 +2216,7 @@ export default function OrderDialog({
       : { kind: 'save', nextStatus, extra }
     if (blockMissingStartAssignments(nextStatus) || blockUnresolvedApprovals(nextStatus, continuation)) return false
     if ((includeFields || needsIssuerCompany(nextStatus)) && !validateChanges(nextStatus, extra.waitReason, continuation)) return false
-    const fields = includeFields ? encodeFields(form, repair, record, canViewFinancials, formSubtotal, bodyParts) : {}
+    const fields = includeFields ? encodeFields(form, repair, record, canViewFinancials, formSubtotal, bodyParts, canViewPayroll) : {}
     if (appointmentTimingLocked) {
       delete fields.scheduledAt
       delete fields.promisedAt
@@ -2670,7 +2668,7 @@ export default function OrderDialog({
           <WorkflowSelect data-order-field="employeeId" value={form.employeeId} onChange={(event) => setOrderEmployee(event.target.value)}
             disabled={repair && !canCoordinateServiceShift}>
             <option value="">{repair ? 'Не указан' : 'Позже'}</option>
-            {state.employees.filter(({ id, dismissed }) => !repair || !dismissed || id === form.employeeId)
+            {state.employees.filter(({ id, dismissed, workforceAccount }) => id === form.employeeId || (!workforceAccount && (!repair || !dismissed)))
               .map(({ id, name, dismissed }) => <option key={id} value={id}>{name}{repair && dismissed ? ' (уволен)' : ''}</option>)}
           </WorkflowSelect>
         </Field>
@@ -2776,12 +2774,13 @@ export default function OrderDialog({
           <div className="crm-order-compact-lines" role="region" aria-label="Позиции заказ-наряда" tabIndex={0}>
             {!form.items.length && <p className="crm-order-empty-lines">Добавьте работы или материалы</p>}
             <OrderWorkGroups positions={positionsByType} locked={locked} bodyParts={bodyParts}
-              canViewFinancials={canViewFinancials} employees={state.employees} employeeId={form.employeeId}
+              canViewFinancials={canViewFinancials} canViewPayroll={canViewPayroll} employees={state.employees} employeeId={form.employeeId}
               canCoordinateServiceShift={canCoordinateServiceShift}
               savedItems={savedItems} warehouses={warehouses} stockIssues={stockIssues} suppliers={suppliers}
               orderId={orderId} approvalPhotos={approvalPhotos} loadingApprovalPhotos={loadingPhotoOrder === orderId}
               onOpenApproval={loadApprovalPhotos} orderInWork={orderInWork} busy={busy} offline={offline} formChanged={formChanged}
-              onIssueStock={issueStock} onIssueSupplierPart={requestSupplierIssue} onChangeItem={setItem} onRemoveItem={removeItem}
+              onIssueStock={canUseStock ? issueStock : undefined}
+              onIssueSupplierPart={canUseStock ? requestSupplierIssue : undefined} onChangeItem={setItem} onRemoveItem={removeItem}
               normalizeServiceNumbers={normalizeServiceNumbers} />
           </div>
         </>
@@ -3125,16 +3124,16 @@ export default function OrderDialog({
             </div>
             {canViewFinancials && <>
               <div className="crm-order-grid">
-                <Field label="Дополнительные сдельные выплаты, ₽">
+                {canViewPayroll && <Field label="Дополнительные сдельные выплаты, ₽">
                   <input data-order-field="pieceworkCost" form={orderFormId} type="number" min="0" max="100000000" step="0.01" value={form.pieceworkCost ?? ''}
                     onChange={changeDiscountField} />
-                </Field>
+                </Field>}
                 <Field label="Услуги подрядчиков, ₽">
                   <input data-order-field="contractorCost" form={orderFormId} type="number" min="0" max="100000000" step="0.01" value={form.contractorCost ?? ''}
                     onChange={changeDiscountField} />
                 </Field>
               </div>
-              {record?.motivationAccruals?.length > 0 && <p className="crm-order-motivation-total">
+              {canViewPayroll && record?.motivationAccruals?.length > 0 && <p className="crm-order-motivation-total">
                 Начислено по мотивации <strong>{formatAmount(record.motivationAccruals.reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0))}</strong>
               </p>}
             </>}

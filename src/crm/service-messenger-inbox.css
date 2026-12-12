@@ -269,6 +269,17 @@
   min-width: 0;
   overflow: hidden;
 }
+.crm-messenger-conversation-name > .crm-messenger-conversation-tags {
+  flex: 0 2 auto;
+  max-inline-size: 40%;
+}
+.crm-messenger-conversation-name > .crm-messenger-conversation-status {
+  flex: none;
+  min-block-size: 22px;
+  padding: 2px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 
 .crm-messenger-thread {
   display: flex;
@@ -298,6 +309,7 @@
   gap: 4px 8px;
   min-width: 0;
 }
+.crm-messenger-chat-title .dashboard-status-select:not([data-status]) > span:not(.dashboard-status-dot) { display: none; }
 .crm-messenger-tag-list { column-gap: 4px; max-block-size: 7rem; overflow: auto; }
 .crm-messenger-tag {
   display: inline-flex;

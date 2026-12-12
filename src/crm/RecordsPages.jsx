@@ -133,7 +133,7 @@ function OrderStatus({ status }) {
   return <span className={`crm-badge ${color}`}>{label}</span>
 }
 
-function ServiceOrderList({ orders, employees, onOpenOrder, canViewFinancials }) {
+function ServiceOrderList({ orders, employees, onOpenOrder, canViewFinancials, canViewProfit }) {
   const staff = new Map(employees.map(({ id, name }) => [id, name]))
   return <div className="crm-order-table-wrap" role="region" aria-label="Список заказов автосервиса" tabIndex={0}>
     <table className="crm-order-table" role="table">
@@ -146,14 +146,14 @@ function ServiceOrderList({ orders, employees, onOpenOrder, canViewFinancials })
           <th scope="col" role="columnheader">Закрыт</th>
           <th scope="col" role="columnheader">Машина</th>
           <th scope="col" role="columnheader" className="crm-order-table-amount">Стоимость</th>
-          {canViewFinancials && <th scope="col" role="columnheader" className="crm-order-table-amount">Прибыль</th>}
+          {canViewProfit && <th scope="col" role="columnheader" className="crm-order-table-amount">Прибыль</th>}
           <th scope="col" role="columnheader">Мастер</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
         {orders.map((order) => {
           const closed = order.status === 'cancelled' ? order.updatedAt : order.deliveredAt
-          const profit = !canViewFinancials || order.status === 'cancelled' ? null : serviceOrderProfit(order)
+          const profit = !canViewProfit || order.status === 'cancelled' ? null : serviceOrderProfit(order)
           const masters = new Set([order.employeeId])
           for (const item of order.items ?? []) {
             if (item.approval === 'approved' && item.employeeId) masters.add(item.employeeId)
@@ -173,11 +173,11 @@ function ServiceOrderList({ orders, employees, onOpenOrder, canViewFinancials })
             <td role="cell" data-label="Стоимость" className="crm-order-table-amount">{money(order.total)}
               {hasOutstandingBalance(order) && <small className="crm-record-debt">Остаток {money(order.total - order.paid)}</small>}
             </td>
-            {canViewFinancials && <td role="cell" data-label="Прибыль" className="crm-order-table-amount" data-loss={profit != null && profit < 0}>{profit == null ? '—' : money(profit)}</td>}
+            {canViewProfit && <td role="cell" data-label="Прибыль" className="crm-order-table-amount" data-loss={profit != null && profit < 0}>{profit == null ? '—' : money(profit)}</td>}
             <td role="cell" data-label="Мастер" className="crm-order-table-master">{masterNames.join(', ') || 'Не указан'}</td>
           </RecordRow>
         })}
-        {!orders.length && <tr role="row"><td role="cell" colSpan={canViewFinancials ? 9 : 8} className="crm-empty">Заказы не найдены.</td></tr>}
+        {!orders.length && <tr role="row"><td role="cell" colSpan={canViewProfit ? 9 : 8} className="crm-empty">Заказы не найдены.</td></tr>}
       </tbody>
     </table>
   </div>
@@ -219,7 +219,7 @@ function WashOrderList({ orders, categories, onOpenOrder, onShowWashCorrections 
 
 export function JournalPage({
   enterprise, state, onOpenOrder, onNewOrder, focusSearch, onShowWashCorrections, canViewFinancials = true,
-  washFilters, onWashFilters,
+  canViewProfit = canViewFinancials, washFilters, onWashFilters,
 }) {
   const [serviceQuery, setServiceQuery] = useState('')
   const [serviceStatus, setServiceStatus] = useState('')
@@ -313,7 +313,8 @@ export function JournalPage({
               onChange={(listPage) => setWashFilters({ listPage })} />
           </>}
         </div>
-        {service ? <ServiceOrderList orders={orders} employees={state.employees} onOpenOrder={onOpenOrder} canViewFinancials={canViewFinancials} />
+        {service ? <ServiceOrderList orders={orders} employees={state.employees} onOpenOrder={onOpenOrder}
+          canViewFinancials={canViewFinancials} canViewProfit={canViewProfit} />
           : <WashOrderList orders={orders.slice(washPage * washPageSize, (washPage + 1) * washPageSize)}
             categories={state.vehicleCategories ?? []} onOpenOrder={onOpenOrder} onShowWashCorrections={onShowWashCorrections} />}
       </section>
@@ -1164,9 +1165,9 @@ export function ServiceCatalogPage({ state, onSave, onDelete, onReorder, onDupli
         <section className="crm-panel">
           <div className="crm-panel-heading">
             <h2>Папки</h2>
-            <button type="button" className="btn ghost" onClick={() => setEditor({ kind: 'bodyParts', parentId: '' })}>
+            {onSave && <button type="button" className="btn ghost" onClick={() => setEditor({ kind: 'bodyParts', parentId: '' })}>
               <Icon name="plus" size={16} />Папка
-            </button>
+            </button>}
           </div>
           <div className="crm-catalog-tree" aria-label="Папки каталога">
             <button type="button" className="crm-catalog-tree-select" aria-pressed={!partId} onClick={() => select('')}>Без папки</button>
@@ -1202,7 +1203,7 @@ export function ServiceCatalogPage({ state, onSave, onDelete, onReorder, onDupli
             <h2>{isSearching ? 'Результаты поиска' : currentPart?.name || 'Без папки'}</h2>
             <div className="crm-catalog-actions">
               {isSearching && targetServiceId && <button type="button" className="btn ghost" onClick={() => changeQuery('')}>Сбросить поиск</button>}
-              {currentPart && !isSearching && <>
+              {onSave && currentPart && !isSearching && <>
                 <button type="button" className="btn ghost" onClick={() => setEditor({ kind: 'bodyParts', initial: currentPart })}>Изменить папку</button>
                 <button type="button" className="btn ghost" onClick={() => setEditor({ kind: 'bodyParts', parentId: partId })}>Добавить подпапку</button>
                 {onDuplicate && <button type="button" className="btn ghost" aria-haspopup="dialog"
@@ -1210,7 +1211,7 @@ export function ServiceCatalogPage({ state, onSave, onDelete, onReorder, onDupli
                   <Icon name="copy" size={16} />Дублировать папку
                 </button>}
               </>}
-              <button ref={addPositionButton} type="button" className="btn solid" onClick={() => setEditor({ kind: 'services' })}><Icon name="plus" size={17} />Позиция</button>
+              {onSave && <button ref={addPositionButton} type="button" className="btn solid" onClick={() => setEditor({ kind: 'services' })}><Icon name="plus" size={17} />Позиция</button>}
               {onDelete && currentPart && !isSearching && <button type="button" className="btn ghost crm-catalog-delete-button crm-catalog-trash"
                 aria-label="Удалить папку" title="Удалить папку" aria-haspopup="dialog"
                 onClick={(event) => openDeletion(event, 'folder', currentPart)}><Icon name="trash" size={17} /></button>}
@@ -1224,7 +1225,7 @@ export function ServiceCatalogPage({ state, onSave, onDelete, onReorder, onDupli
             {services.map((item) => (
               <RecordRow as="li" key={item.id} className="crm-money-row crm-service-catalog-row"
                 ref={item.id === targetServiceId ? landedRecord : undefined}
-                onActivate={() => setEditor({ kind: 'services', initial: item })} {...sort.rowProps('positions', item.id)}>
+                onActivate={onSave ? () => setEditor({ kind: 'services', initial: item }) : undefined} {...sort.rowProps('positions', item.id)}>
                 <span className="crm-service-catalog-title"><strong>{item.name}</strong>
                   <small>
                     {SERVICE_CATALOG_KINDS[item.kind ?? 'service']}
@@ -1239,10 +1240,10 @@ export function ServiceCatalogPage({ state, onSave, onDelete, onReorder, onDupli
                 <div className="crm-service-catalog-actions">
                   {onReorder && !isSearching && positionIds.length > 1 && <button type="button" className="btn ghost crm-catalog-grip"
                     {...sort.handleProps('positions', partId || null, item, positionIds)}><Icon name="grip" size={17} /></button>}
-                  <button type="button" className="btn ghost crm-service-catalog-edit" aria-label={`Изменить «${item.name}»`}
+                  {onSave && <button type="button" className="btn ghost crm-service-catalog-edit" aria-label={`Изменить «${item.name}»`}
                     onClick={() => setEditor({ kind: 'services', initial: item })}>
                     <Icon name="pencil" size={16} /><span>Изменить</span>
-                  </button>
+                  </button>}
                   {onDuplicate && <button type="button" className="btn ghost crm-catalog-icon"
                     aria-label={`Дублировать «${item.name}»`} title="Дублировать позицию" aria-haspopup="dialog"
                     onClick={() => setDuplication({ kind: 'positions', record: item })}><Icon name="copy" size={16} /></button>}

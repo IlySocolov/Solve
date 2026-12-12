@@ -1,7 +1,9 @@
 export const MARKETING_PAGE = 'marketing'
+export const MARKETING_DASHBOARD_PAGE = 'marketing-dashboard'
 export const inspectionDeviceSetting = ['settings-inspection-device', 'Вспомогательный аккаунт', 'phone']
 
 export const serviceMarketingPages = [
+  [MARKETING_DASHBOARD_PAGE, 'Дашборд', 'dashboard'],
   ['marketing-telephony', 'Телефония', 'phone'],
   ['marketing-requests', 'Заявки с сайта', 'file'],
 ]
@@ -81,6 +83,7 @@ const searchKeywords = {
   booking: 'Запись расписание календарь график приём визит',
   orders: 'Заказ-наряды заказ наряд документы фото история оплаты',
   finance: 'Отчёт прибыль маржа платежи расходы',
+  [MARKETING_DASHBOARD_PAGE]: 'Дашборд обращения в работе статусы источники',
   'marketing-telephony': 'Звонки журнал пропущенные вызовы',
   'marketing-requests': 'Обращения входящие заявки форма',
   organizations: 'Контрагенты поставщики компании ИНН',

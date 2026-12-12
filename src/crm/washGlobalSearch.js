@@ -116,7 +116,7 @@ export function buildWashSearchIndex(state, pages, canOpenPage) {
       })),
     ] },
     { id: 'staff', label: 'Сотрудники и боксы', items: [
-      ...records('settings-staff', 'wash-staff', 'user', state?.employees, (employee) => ({
+      ...records('settings-staff', 'wash-staff', 'user', state?.employees?.filter(({ workforceAccount }) => !workforceAccount), (employee) => ({
         title: employee.name, description: description(employee.position || 'Сотрудник', employee.phone), phone: employee.phone,
       })),
       ...records('settings-posts', 'wash-bay', 'building', state?.bays, (bay) => ({ title: bay.name, description: 'Бокс автомойки' })),

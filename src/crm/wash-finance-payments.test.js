@@ -41,6 +41,23 @@ test('wash finance screen, PDF and Excel use the same expense totals', () => {
     labels.set(cell.value, result)
   })
   assert.deepEqual([...labels], expected)
+
+  const limitedInput = { ...input, salary: [], payrollTotal: summary.salaryTotal }
+  const limitedSummary = washFinanceSummary(limitedInput)
+  const limitedReport = buildWashFinanceExport({ ...limitedInput, summary: limitedSummary })
+  assert.deepEqual(washFinanceMetrics(limitedSummary), expected)
+  assert.deepEqual(limitedReport.salaries, [])
+  assert.deepEqual(limitedReport.accruals, [])
+})
+
+test('wash finance shows payment channels only when available or used', () => {
+  const input = { payments: [], salary: [], employeeNames: new Map(), expenses: [] }
+  const channels = (values) => washFinanceSummary({ ...input, ...values }).channels.map(({ name, amount }) => [name, amount])
+  assert.deepEqual(channels(), [['Наличные', 0], ['Перевод', 0]])
+  assert.deepEqual(channels({ cardEnabled: true }), [['Наличные', 0], ['Карта', 0], ['Перевод', 0]])
+  assert.deepEqual(channels({ sbpEnabled: true }), [['Наличные', 0], ['СБП / QR', 0], ['Перевод', 0]])
+  assert.deepEqual(channels({ payments: [{ method: 'card', amount: 25 }, { method: 'qr', amount: 50 }] }),
+    [['Наличные', 0], ['Карта', 25], ['СБП / QR', 50], ['Перевод', 0]])
 })
 
 test('wash finance reports each finalized retail item in its Moscow sale period', async () => {

@@ -77,10 +77,10 @@ function accrualRow(branchId, eventId, event, movement, orderId, orderNumber) {
   };
 }
 
-export function readOwnerAccrualJournal(workspaces, tenantId, query, now = new Date(), members = []) {
+export function readOwnerAccrualJournal(workspaces, tenantId, query, now = new Date(), members = [], scope) {
   const employeeKey = reportEmployeeFilter(query, { required: true });
   const range = reportRange(query, now);
-  const { branchId, branches, selectedBranches } = reportBranchScope(workspaces, tenantId, query);
+  const { branchId, branches, selectedBranches } = reportBranchScope(workspaces, tenantId, query, scope?.branchIds);
   const { page, pageSize, offset, through } = reportPagination(query);
   const accounts = reportCardAccounts(selectedBranches, members);
   const positions = new Set();
@@ -91,6 +91,7 @@ export function readOwnerAccrualJournal(workspaces, tenantId, query, now = new D
     const target = employeeTarget(employeeKey, branch.id, accounts.get(branch.id));
     if (!branch.path || !target) continue;
     const { employeeId, account } = target;
+    if (scope && !scope.employeeIdsByBranch.get(branch.id)?.has(employeeId)) continue;
     const detail = withFinanceDatabase(branch, (database, enterprise) => {
       const tables = new Set(database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map(({ name }) => name));
       const card = tables.has('catalog') && database.prepare(`

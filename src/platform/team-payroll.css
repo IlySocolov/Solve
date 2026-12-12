@@ -1,6 +1,8 @@
 .tc-team-payroll :is(ul, dl) { margin: 0; padding: 0; }
 .tc-team-payroll ul { list-style: none; }
 .tc-team-payroll .tc-team-payroll-managers { display: grid; gap: 12px; margin-top: 14px; }
+.tc-team-payroll-filter { max-width: 22rem; margin-block: 12px 0; }
+.tc-team-payroll-identity > small { overflow-wrap: anywhere; }
 .tc-team-payroll-manager { min-width: 0; border: 1px solid var(--tc-line); border-radius: 12px; }
 .tc-team-payroll-manager > header {
   display: flex;

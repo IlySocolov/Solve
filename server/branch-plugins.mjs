@@ -33,7 +33,8 @@ function readPlugin(plugin, stored, provider, branchActive, legacyMarketing) {
   const defaults = legacyFlags(plugin.key, provider, stored ? undefined : legacyMarketing);
   const available = branchActive && (stored?.available == null ? defaults.available : stored.available === 1);
   const enabled = available && (stored?.enabled == null ? defaults.enabled : stored.enabled === 1);
-  const providerStatus = providerStatuses.has(provider?.status) ? provider.status : 'needs_setup';
+  const providerStatus = plugin.key === 'dashboard' ? 'ready'
+    : providerStatuses.has(provider?.status) ? provider.status : 'needs_setup';
   const status = !available ? 'unavailable' : !enabled ? 'disabled' : providerStatus;
   const mode = ['demo', 'live'].includes(provider?.mode) ? provider.mode : undefined;
   const entry = { ...plugin, available, enabled, status, ...(mode && { mode }) };

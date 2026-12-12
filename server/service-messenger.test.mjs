@@ -141,8 +141,12 @@ test('local inbox reads active branch channels and keeps later messages unread',
   assert.equal(forReception.conversations[0].notificationCursor, forOwner.conversations[0].notificationCursor);
   await request({ path: readPath + '?plugin=1', body: { through: 'broadcast' } });
   assert.equal((await request({ path: '?plugin=1' })).notificationUnread, 0);
-  assert.equal((await request({ path: '?plugin=1', user: 'owner' })).notificationUnread, 1);
-  assert.equal((await request({ scope: 'b', path: '?plugin=1', user: 'owner' })).notificationUnread, 0);
+  const sharedInbox = await request({ path: '?plugin=1', user: 'owner' });
+  assert.equal(sharedInbox.notificationUnread, 0);
+  assert.equal(sharedInbox.conversations[0].notificationCursor, null);
+  const otherBranchInbox = await request({ scope: 'b', path: '?plugin=1', user: 'owner' });
+  assert.equal(otherBranchInbox.notificationUnread, 0);
+  assert.equal(otherBranchInbox.unread, 1);
 
   for (const scope of ['a', 'detailing', 'wash']) {
     const messenger = createServiceMessenger(branches[scope].db);

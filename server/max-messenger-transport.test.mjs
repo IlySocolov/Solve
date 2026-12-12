@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
+import { maxAttachmentMetadata } from './max-messenger-media.mjs';
 import { createMaxTransport } from './max-messenger-transport.mjs';
 import { decodeMaxFrame, encodeMaxFrame } from './max-messenger-wire.mjs';
 
@@ -553,6 +554,19 @@ test('MAX send timeout keeps delivery uncertain and exposes only the critical op
   }
 });
 
+test('MAX photo selects a valid alternate preview when its main URL is unusable', () => {
+  const main = 'https://i.oneme.ru/i?r=main';
+  const alternate = 'https://i.oneme.ru/i?r=alternate';
+  const photo = (baseUrl, url) => maxAttachmentMetadata({ attaches: [{ _type: 'PHOTO', baseUrl, url }] });
+  assert.equal(photo(main, alternate).previewUrl, main);
+  for (const invalid of ['', 'https://i.oneme.ru/i?expires=1600000000000', 'https://i.oneme.ru.example.test/photo.jpg']) {
+    assert.equal(photo(invalid, alternate).previewUrl, alternate);
+  }
+  assert.deepEqual(photo('', 'https://i.oneme.ru.example.test/photo.jpg'), {
+    name: 'Фото', size: 0, type: 'image/jpeg', kind: 'photo',
+  });
+});
+
 test('MAX imports the photo preview and resolves an allowlisted video stream without returning the provider token', async () => {
   const photoPreview = 'https://i.oneme.ru/i?r=photo-fixture';
   const poster = 'https://pimg.mycdn.me/getImage?fixture=poster';
@@ -675,6 +689,30 @@ test('a file is uploaded to an authorized slot and confirmed by MAX before the p
     const request = fake.sent.find((frame) => frame.opcode === 64);
     assert.deepEqual(request.payload.message.attaches, [{ _type: 'FILE', fileId: String(id) }]);
     assert.equal(request.payload.message.cid, 101);
+  } finally {
+    fake.socket.terminate();
+    await connection.closed;
+  }
+});
+
+test('MAX retains a photo preview in the send acknowledgement without changing the file upload', async () => {
+  const fileId = 9007199254740999n;
+  const previewUrl = 'https://i.oneme.ru/i?r=sent-photo';
+  const file = { name: 'Фото.png', type: 'image/png', bytes: Buffer.from('учебный файл') };
+  const replies = new Map([[6, {}], [19, loginData()], [49, {}], [87, {
+    info: [{ fileId, url: 'https://fu.oneme.ru/upload?fixture=1' }],
+  }], [64, { message: { id: liveId, chatId, time: fixedTime, attaches: [
+    { _type: 'PHOTO', baseUrl: '', url: previewUrl, photoToken: 'fixture-token-not-returned' },
+  ] } }]]);
+  const fake = fixture(replies, async (_url, uploaded) => {
+    assert.deepEqual(uploaded, file);
+    fake.socket.push({ cmd: 0, seq: 100, opcode: 136, payload: { fileId } });
+  });
+  const connection = await fake.connect({ saved });
+  try {
+    const message = await connection.sendMessage({ conversationId: String(chatId), attachment: file, clientId: 103 });
+    assert.deepEqual(message.attachment, { name: file.name, type: file.type, size: file.bytes.length, kind: 'photo', previewUrl });
+    assert.deepEqual(fake.sent.find(({ opcode }) => opcode === 64).payload.message.attaches, [{ _type: 'FILE', fileId: String(fileId) }]);
   } finally {
     fake.socket.terminate();
     await connection.closed;

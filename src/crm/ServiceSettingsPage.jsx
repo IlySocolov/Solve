@@ -26,7 +26,7 @@ import ServiceDefaultWorksSettings from './ServiceDefaultWorksSettings.jsx'
 import ServiceDocumentFooterSettings from './ServiceDocumentFooterSettings.jsx'
 import ServiceInspectionChecklistSettings from './ServiceInspectionChecklistSettings.jsx'
 import useSubscription from './useSubscription.js'
-import { employeePositionChoices, isSeniorPayrollPosition } from '../../shared/employee-positions.mjs'
+import { employeePositionChoices } from '../../shared/employee-positions.mjs'
 import { confirmedMotivationRules } from '../../shared/staff-motivation-confirmation.mjs'
 import { defaultServiceHours } from '../../shared/service-booking.mjs'
 import { documentProfileGaps, primaryServiceCompanyId } from '../../shared/service-document-profile.mjs'
@@ -168,13 +168,12 @@ function EmployeeDocuments({ employeeId }) {
   )
 }
 
-function DirectoryEditor({ collection, initial, onSave, onClose, groups = [], phoneInput, canManageSeniorPayroll }) {
+function DirectoryEditor({ collection, initial, onSave, onClose, groups = [], phoneInput }) {
   const employee = collection === 'employees'
   const payrollRestricted = employee && initial?.payrollRestricted
-  const positions = employeePositionChoices(initial?.position).filter((value) =>
-    value === initial?.position || canManageSeniorPayroll !== false || !isSeniorPayrollPosition(value))
+  const positions = employeePositionChoices(initial?.position)
   const [name, setName] = useState(initial?.name ?? '')
-  const [position, setPosition] = useState(initial?.position ?? '')
+  const [position, setPosition] = useState(initial ? initial.position ?? '' : positions[0])
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [workdays, setWorkdays] = useState(initial?.workdays ?? [])
   const [departmentId, setDepartmentId] = useState(initial?.departmentId ?? '')
@@ -225,7 +224,7 @@ function DirectoryEditor({ collection, initial, onSave, onClose, groups = [], ph
       {employee && <label>Должность
         <span className="crm-select">
           <CrmSelect value={payrollRestricted ? initial.position ?? '' : position} onChange={(event) => setPosition(event.target.value)} disabled={busy || payrollRestricted}>
-            <option value="">Не указана</option>
+            {initial && !initial.position && <option value="">Не указана</option>}
             {positions.map((role) => <option key={role} value={role}>{role}</option>)}
           </CrmSelect>
           <Icon name="chevDown" size={15} />
@@ -288,19 +287,7 @@ function DirectoryEditor({ collection, initial, onSave, onClose, groups = [], ph
   )
 }
 
-function employeeDirectoryPriority(employee, currentEmployee) {
-  if (employee.dismissed) return 4
-  if (employee.id === currentEmployee?.id) {
-    if (currentEmployee.role === 'manager') return 0
-    if (currentEmployee.role === 'administrator') return 2
-  }
-  const position = employee.position?.normalize('NFKC').trim().toLowerCase().replace(/[\s\-‐‑–—]+/g, ' ')
-  if (position === 'управляющий' || position === 'управляющий администратор') return 1
-  if (position === 'администратор') return 3
-  return 4
-}
-
-function EmployeeDirectory({ records, groups, initialId, currentEmployee, onSave, onSaveAccrual, onSettlePayroll, payrollBalances, onShifts, detailing, staffAppBranchId, onStaffAccessSaved, canManageSeniorPayroll }) {
+function EmployeeDirectory({ records, groups, initialId, onSave, onSaveAccrual, onSettlePayroll, payrollBalances, onShifts, detailing, staffAppBranchId, onStaffAccessSaved }) {
   const [selectedId, setSelectedId] = useState(initialId ?? null)
   const [version, setVersion] = useState(0)
   const [status, setStatus] = useState(() => records.find(({ id }) => id === initialId)?.dismissed ? 'dismissed' : 'active')
@@ -317,7 +304,7 @@ function EmployeeDirectory({ records, groups, initialId, currentEmployee, onSave
     (status === 'all' || Boolean(item.dismissed) === (status === 'dismissed')) &&
     (!department || item.departmentId === department) && (!brigade || item.brigadeId === brigade) &&
     (!needle || [item.name, item.position, item.phone].some((field) => field?.toLocaleLowerCase('ru').includes(needle))))
-    .sort((first, second) => employeeDirectoryPriority(first, currentEmployee) - employeeDirectoryPriority(second, currentEmployee))
+    .sort((first, second) => first.name.localeCompare(second.name, 'ru'))
   const initial = selectedId === '' ? undefined : visible.find(({ id }) => id === selectedId) ?? visible[0]
   const payrollBalance = payrollBalances?.find(({ employeeId }) => employeeId === initial?.id)
   const canConfirmAccrual = onSaveAccrual && initial && !initial.payrollRestricted && confirmedMotivationRules(initial, groups).length > 0
@@ -336,16 +323,16 @@ function EmployeeDirectory({ records, groups, initialId, currentEmployee, onSave
 
   return <>
     <Hero title="Карточки сотрудников" actions={<>
-      <button type="button" className="btn ghost" onClick={onShifts}><Icon name="calendar" size={17} />График смен</button>
+      {onShifts && <button type="button" className="btn ghost" onClick={onShifts}><Icon name="calendar" size={17} />График смен</button>}
       {staffAppBranchId && <EmployeeAppLink key={staffAppBranchId} branchId={staffAppBranchId} />}
     </>} />
     <div className="crm-staff-split">
       <section className="crm-panel crm-staff-directory-list" aria-label="Список сотрудников">
         <div className="crm-panel-heading">
           <h2>Сотрудники</h2>
-          <button type="button" className="btn solid" onClick={() => setSelectedId('')}>
+          {onSave && <button type="button" className="btn solid" onClick={() => setSelectedId('')}>
             <Icon name="plus" size={17} /> Добавить
-          </button>
+          </button>}
         </div>
         <div className="crm-staff-filters">
           <input type="search" aria-label="Поиск сотрудника" placeholder="Имя, должность или телефон" value={query}
@@ -377,9 +364,13 @@ function EmployeeDirectory({ records, groups, initialId, currentEmployee, onSave
           <h2>{initial?.name ?? (selectedId === '' ? 'Новый сотрудник' : 'Карточка сотрудника')}</h2>
           {initial?.dismissedAt && <span className="crm-staff-status">Уволен {dateDisplay.format(new Date(initial.dismissedAt + 'T12:00:00Z'))}</span>}
         </div>
-        {initial || selectedId === '' ? <>
+        {!onSave && initial ? <dl className="crm-record-form">
+          <div><dt>Должность</dt><dd>{initial.position || 'Не указана'}</dd></div>
+          {initial.phone && <div><dt>Телефон</dt><dd>{initial.phone}</dd></div>}
+          <div><dt>Статус</dt><dd>{initial.dismissed ? 'Уволен' : 'Работает'}</dd></div>
+        </dl> : onSave && (initial || selectedId === '') ? <>
           <DirectoryEditor key={(initial?.id ?? 'new') + ':' + version} collection="employees" initial={initial}
-            groups={groups} onSave={save} phoneInput={phoneInput} canManageSeniorPayroll={canManageSeniorPayroll}
+            groups={groups} onSave={save} phoneInput={phoneInput}
             onClose={() => { setSelectedId(initial?.id ?? null); setVersion((value) => value + 1) }} />
           <PayrollSettlement employee={initial} balance={payrollBalance} onSettle={onSettlePayroll} />
           {canConfirmAccrual && (accrualEmployeeId === initial.id
@@ -400,11 +391,11 @@ function EmployeeDirectory({ records, groups, initialId, currentEmployee, onSave
   </>
 }
 
-function ServicePosts({ posts, onBack, backLabel, endpoint, onSaved }) {
+function ServicePosts({ posts, onBack, backLabel, endpoint, onSaved, readOnly }) {
   return (
     <>
       <Hero title="Посты" actions={<button type="button" className="btn ghost" onClick={onBack}>{backLabel}</button>} />
-      {endpoint ? <BranchWorkplaces endpoint={endpoint} onSaved={onSaved} showHeading={false} />
+      {endpoint ? <BranchWorkplaces endpoint={endpoint} onSaved={onSaved} showHeading={false} readOnly={readOnly} />
         : <section className="crm-panel crm-service-directory">
         {posts.map(({ id, name }) => (
           <div className="crm-money-row" key={id}><strong>{name}</strong></div>
@@ -505,7 +496,7 @@ function EnterpriseProfile({ primaryProfile, companies = [], onSave, onDelete, o
 
   async function submit(event) {
     event.preventDefault()
-    if (!changesPending) return
+    if (!onSave || !changesPending) return
     if (primary && fields.opensAt === fields.closesAt) {
       setMessage({ error: true, text: 'Время открытия и закрытия должно различаться.' })
       return
@@ -544,7 +535,7 @@ function EnterpriseProfile({ primaryProfile, companies = [], onSave, onDelete, o
     const Control = input.type === 'tel' ? PhoneInput : 'input'
     return <label key={name}>{title}
       <Control {...input} name={name} value={fields[name] ?? ''} onChange={(event) => change(name, event.target.value)}
-        aria-invalid={missing.has(name) || undefined} disabled={busy} />
+        aria-invalid={missing.has(name) || undefined} disabled={busy || !onSave} />
     </label>
   }
 
@@ -559,9 +550,9 @@ function EnterpriseProfile({ primaryProfile, companies = [], onSave, onDelete, o
       <section className="crm-panel crm-enterprise-profile">
         <div className="crm-panel-heading">
           <h2>Компании</h2>
-          <button type="button" className="btn ghost" onClick={() => selectCompany(null)} disabled={busy || creating || changesPending}>
+          {onSave && <button type="button" className="btn ghost" onClick={() => selectCompany(null)} disabled={busy || creating || changesPending}>
             <Icon name="plus" size={17} />Добавить компанию
-          </button>
+          </button>}
         </div>
         <div className="crm-enterprise-companies" role="group" aria-label="Компании предприятия">
           <button type="button" className="btn ghost" aria-pressed={primary} onClick={() => selectCompany(primaryServiceCompanyId)}
@@ -582,12 +573,12 @@ function EnterpriseProfile({ primaryProfile, companies = [], onSave, onDelete, o
           {primary && <fieldset className="crm-enterprise-fields">
             <legend>Время работы</legend>
             <div className="crm-settings-time-field"><span>Открытие</span><DateField type="time" aria-label="Время открытия"
-              required value={fields.opensAt} onChange={(value) => change('opensAt', value)} disabled={busy} /></div>
+              required value={fields.opensAt} onChange={(value) => change('opensAt', value)} disabled={busy || !onSave} /></div>
             <div className="crm-settings-time-field"><span>Закрытие</span><DateField type="time" aria-label="Время закрытия"
-              required value={fields.closesAt} onChange={(value) => change('closesAt', value)} disabled={busy} /></div>
+              required value={fields.closesAt} onChange={(value) => change('closesAt', value)} disabled={busy || !onSave} /></div>
             <p>Время московское. Эти часы подставляются при создании смены.</p>
           </fieldset>}
-          <div className="crm-form-actions">
+          {onSave && <div className="crm-form-actions">
             <button type="submit" className="btn solid" disabled={busy || !changesPending}>Сохранить реквизиты</button>
             {onDelete && initial && !primary && !documentSetup && !changesPending &&
               <button type="button" className="btn ghost crm-employee-remove" disabled={busy} onClick={remove}>
@@ -595,7 +586,7 @@ function EnterpriseProfile({ primaryProfile, companies = [], onSave, onDelete, o
               </button>}
             {(creating || changesPending) && <button type="button" className="btn ghost" disabled={busy}
               onClick={() => selectCompany(creating ? primaryServiceCompanyId : selectedId)}>Отмена</button>}
-          </div>
+          </div>}
           {message && (message.error
             ? <CrmErrorNotice message={message.text} onDismiss={() => setMessage(null)} />
             : <p className="crm-settings-status" role="status">{message.text}</p>)}
@@ -654,9 +645,9 @@ function WarehouseSettings({ inventory, onSave, onDelete, onBack }) {
     <section className="crm-panel crm-warehouse-settings crm-loading-region" aria-label="Управление складами">
       <div className="crm-panel-heading">
         <h2>Список складов</h2>
-        <button type="button" className="btn solid" disabled={busy} onClick={() => edit()}>
+        {onSave && <button type="button" className="btn solid" disabled={busy} onClick={() => edit()}>
           <Icon name="plus" size={17} />Добавить склад
-        </button>
+        </button>}
       </div>
       {editor && <form className="crm-record-form crm-warehouse-settings-form" onSubmit={(event) => {
         event.preventDefault()
@@ -676,15 +667,15 @@ function WarehouseSettings({ inventory, onSave, onDelete, onBack }) {
       <CrmErrorNotice message={error} onDismiss={() => setError('')} />
       <ul className="crm-warehouse-settings-list">
         {warehouses.map((warehouse) => (
-          <RecordRow as="li" key={warehouse.id} className="crm-money-row" onActivate={!busy ? () => edit(warehouse) : undefined}>
+          <RecordRow as="li" key={warehouse.id} className="crm-money-row" onActivate={onSave && !busy ? () => edit(warehouse) : undefined}>
             <strong>{warehouse.name}</strong>
             <div className="crm-catalog-actions">
               {warehouse.id === inventory.defaultWarehouseId
                 ? <span className="crm-badge accent">По умолчанию</span>
-                : <button type="button" className="btn ghost" disabled={busy} aria-label={`Выбрать «${warehouse.name}» по умолчанию`}
+                : onSave && <button type="button" className="btn ghost" disabled={busy} aria-label={`Выбрать «${warehouse.name}» по умолчанию`}
                   onClick={() => void save({ makeDefault: true }, warehouse.id)}>Выбрать по умолчанию</button>}
-              <button type="button" className="btn ghost" disabled={busy} aria-label={`Переименовать «${warehouse.name}»`}
-                onClick={() => edit(warehouse)}>Переименовать</button>
+              {onSave && <button type="button" className="btn ghost" disabled={busy} aria-label={`Переименовать «${warehouse.name}»`}
+                onClick={() => edit(warehouse)}>Переименовать</button>}
               {onDelete && warehouse.id !== inventory.defaultWarehouseId &&
                 <button type="button" className="btn ghost crm-employee-remove" disabled={busy} aria-label={`Удалить склад «${warehouse.name}»`}
                   onClick={() => remove(warehouse)}><Icon name="trash" size={16} />Удалить</button>}
@@ -712,7 +703,7 @@ export default function ServiceSettingsPage({ page, state, onSave, onSaveStaff, 
   onNavigate, onOpenOrder,
   canManageBilling = false, canManageMessengers = false, canInspectTelephony = false, onTelephonyConnectionChange, onMessengerConnectionChange, messengerConnections,
   browserCalling, appearanceControl, tenantWorkspace = false, searchTarget, documentSetup, onReturnToOrder,
-  pluginSettings = [], canListSetting = () => true, detailing = false, staffAppBranchId, onStaffAccessSaved, onWorkplacesSaved, currentEmployee,
+  pluginSettings = [], canListSetting = () => true, detailing = false, staffAppBranchId, onStaffAccessSaved, onWorkplacesSaved,
   staffMotivationEndpoint, onStaffMotivationChanged }) {
   const subscription = useSubscription(!tenantWorkspace && (page === 'settings' || page === 'settings-billing'))
   const back = () => onNavigate('settings')
@@ -736,7 +727,7 @@ export default function ServiceSettingsPage({ page, state, onSave, onSaveStaff, 
         <EnterpriseProfile primaryProfile={state.enterpriseProfile} companies={state.enterpriseCompanies} onSave={onSaveProfile}
           onDelete={onDeleteIssuerCompany} onBack={back} documentSetup={documentSetup} onReturnToOrder={onReturnToOrder} />
       </ConfirmActionProvider>
-      {!detailing && !documentSetup && <>
+      {onSaveProfile && !detailing && !documentSetup && <>
         <ServiceDocumentFooterSettings texts={state.enterpriseProfile?.documentFooterTexts} onSave={onSaveProfile} />
         <ServiceInspectionChecklistSettings items={state.enterpriseProfile?.inspectionChecklistItems} onSave={onSaveProfile} />
         <ServiceDefaultWorksSettings services={state.services} groups={state.bodyParts}
@@ -755,11 +746,10 @@ export default function ServiceSettingsPage({ page, state, onSave, onSaveStaff, 
     </ConfirmActionProvider>
   }
   if (page === 'settings-employees') {
-    return <EmployeeDirectory records={state.employees} groups={state.staffGroups ?? []} initialId={searchTarget?.id}
-      currentEmployee={currentEmployee}
-      onSave={onSave} onSaveAccrual={onSaveAccrual} onShifts={() => onNavigate('employee-shifts')}
+    return <EmployeeDirectory records={state.employees.filter(({ workforceAccount }) => !workforceAccount)}
+      groups={state.staffGroups ?? []} initialId={searchTarget?.id}
+      onSave={onSave} onSaveAccrual={onSaveAccrual} onShifts={onSave ? () => onNavigate('employee-shifts') : undefined}
       onSettlePayroll={onSettlePayroll} payrollBalances={state.employeePayrollBalances}
-      canManageSeniorPayroll={state.canManageSeniorPayroll}
       detailing={detailing} staffAppBranchId={staffAppBranchId} onStaffAccessSaved={onStaffAccessSaved} />
   }
   if (staffGroupSections[page]) {
@@ -777,7 +767,7 @@ export default function ServiceSettingsPage({ page, state, onSave, onSaveStaff, 
     const showSettings = canListSetting('settings')
     return <ServicePosts posts={state.bays} onBack={showSettings ? back : () => onNavigate('booking')}
       backLabel={showSettings ? 'К настройкам' : 'К записям'}
-      endpoint={tenantWorkspace ? crmApiPath('/workplaces') : undefined} onSaved={onWorkplacesSaved} />
+      endpoint={tenantWorkspace ? crmApiPath('/workplaces') : undefined} onSaved={onWorkplacesSaved} readOnly={!onSave} />
   }
   const visibleSettings = [...settings,
     ...(tenantWorkspace ? [] : localIntegrationSettings), ...billingSettings,

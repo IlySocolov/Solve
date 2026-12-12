@@ -57,6 +57,9 @@
   gap: 8px;
 }
 .wash-catalog-class-row > .wash-setup-actions { flex-wrap: nowrap; gap: 5px; }
+.wash-setup[data-read-only] :is(.wash-catalog-folder-row, .wash-catalog-class-row, .wash-setup-service) {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 .wash-setup :is(.wash-catalog-grip, .wash-catalog-icon-action) {
   display: inline-grid;

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseCalendarTime } from '../shared/calendar-time.mjs';
 import { detailingClientIssue, detailingIntakeIssue, detailingTeamPayBasis, detailingTeamShare, readDetailingDefects, readDetailingPerformers, supportsVehicleInspection, withoutDetailingPhoto } from '../shared/detailing-intake.mjs';
-import { employeePositions, isSeniorPayrollPosition } from '../shared/employee-positions.mjs';
+import { isEmployeePositionAllowed, isSeniorPayrollPosition } from '../shared/employee-positions.mjs';
 import { dateKey, payoutAccruals } from '../shared/payout-accruals.mjs';
 import { confirmedMotivationRules, confirmedShiftDurationLabel } from '../shared/staff-motivation-confirmation.mjs';
 import { overlaps, serviceBookingCanConflict, serviceBookingCanOverlap, serviceBookingRange, serviceBookingTimeAllowed } from '../shared/service-booking.mjs';
@@ -19,6 +19,7 @@ import { clientLookupQuery, createClientLookup } from './client-lookup.mjs';
 import { employeePayrollBalances } from './payroll-balances.mjs';
 import { createDemoPayments } from './demo-payments.mjs';
 import { createBranchCameraPlugin } from './branch-camera-plugin.mjs';
+import { createBranchDashboard } from './branch-dashboard.mjs';
 import { createBranchSbpCheckout } from './branch-sbp-checkout.mjs';
 import { createBranchSbpSettings, readBranchSbpChange } from './branch-sbp-settings.mjs';
 import { createBranchTerminalCheckout } from './branch-terminal-checkout.mjs';
@@ -26,10 +27,11 @@ import { demoData, enterprises, serviceBodyOperations, serviceBodyParts, washSer
 import { createDetailingInspectionAuth } from './detailing-inspection-auth.mjs';
 import { createEmployeeDocuments } from './employee-documents.mjs';
 import { fileMasterKey } from './exolve-connection.mjs';
+import { exolveJournalDay } from './exolve-inspection.mjs';
 import { createExolveWorkspaceRoute } from './exolve-workspace-route.mjs';
 import { createTelephonyCallbackResolutions, telephonyCallbackResolutionPath } from './telephony-callback-resolutions.mjs';
 import { createTelephonyProviderRoute } from './telephony-provider-route.mjs';
-import { handleDetailingDemoTelephony } from './demo-service-telephony.mjs';
+import { detailingDemoCalls, handleDetailingDemoTelephony } from './demo-service-telephony.mjs';
 import { createInventory } from './inventory.mjs';
 import { createOfflineOperations, draftPhotoBucket, offlineAccount, offlineOperation } from './offline-operations.mjs';
 import { createOrganizations } from './organizations.mjs';
@@ -161,12 +163,23 @@ export function createWorkspace(databasePath, {
   const orderEditScope = databasePath === ':memory:' ? Symbol('in-memory orders') : resolve(databasePath);
 
   const db = new DatabaseSync(databasePath);
+  let dashboard;
+  const getDashboard = () => dashboard ??= createBranchDashboard(db);
   const callbackResolutions = createTelephonyCallbackResolutions(db, branchEnterprise);
   const exolve = createExolveWorkspaceRoute(db, databasePath, branchEnterprise, { callbackResolutions });
   const telephonyProviders = createTelephonyProviderRoute(db, databasePath, branchEnterprise, {
     callbackResolutions,
     exolveConnected: () => Boolean(exolve.profile()?.connectedAt),
   });
+  async function dashboardCall({ itemId, sourceCreatedAt }, { demoDetailing = false } = {}) {
+    const source = /^\d{1,20}$/u.test(itemId) ? 'exolve' : /^([a-z0-9-]+):[A-Za-z0-9_-]{43}$/u.exec(itemId)?.[1];
+    if (!source) return null;
+    const now = new Date();
+    const day = exolveJournalDay(null, sourceCreatedAt ? new Date(sourceCreatedAt) : now);
+    const call = demoDetailing && source === 'demo' ? detailingDemoCalls(day, now).find(entry => entry.id === itemId)
+      : source === 'exolve' ? await exolve.cachedCall(day, itemId) : await telephonyProviders.cachedCall(source, day, itemId);
+    return call && { provider: source, title: call.phone, detail: call.providerLabel ?? 'МТС Exolve', sourceCreatedAt: call.createdAt };
+  }
   let demoPaymentStore;
   let demoPaymentKey;
   const getDemoPayments = () => demoPaymentStore ??= createDemoPayments(db, {
@@ -1822,6 +1835,20 @@ export function createWorkspace(databasePath, {
     const existing = id ? getOrder(enterprise, id) : null;
     const receptionOrder = enterprise === 'service' && session?.canCoordinateServiceShift === false;
     if (receptionOrder) checkReceptionShift(input, existing);
+    if (detailing && canEditDetailShares === false && Array.isArray(input.detailPerformers)) {
+      const performers = readDetailingPerformers(input.detailPerformers);
+      if (performers?.some(({ percent, rateOverrides }) => percent > 0 || rateOverrides != null)) {
+        throw new RequestError(403, 'Проценты начисления может менять владелец или управляющий.',
+          'DETAILING_SHARE_FORBIDDEN', { field: 'detailPerformers' });
+      }
+      if (performers) {
+        const currentPerformers = new Map((existing?.detailPerformers ?? []).map((member) => [member.employeeId, member]));
+        input.detailPerformers = performers.map((member) => currentPerformers.get(member.employeeId) ?? member);
+      }
+    }
+    if (existing && payrollPolicy?.restrictSeniorPositions && enterprise === 'service') {
+      preserveHiddenOrderPayroll(input, existing, payrollPolicy);
+    }
     let retailRequestId;
     if (Object.hasOwn(input, 'washRetailSale')) {
       if (id || branchEnterprise !== 'wash' || enterprise !== 'wash' || input.washRetailSale !== true ||
@@ -2117,6 +2144,27 @@ export function createWorkspace(databasePath, {
     }
   }
 
+  function preserveHiddenOrderPayroll(input, existing, policy) {
+    if (Array.isArray(input.items)) {
+      const byId = new Map((existing.items ?? []).map((item) => [item.id, item]));
+      input.items = input.items.map((item) => {
+        const prior = byId.get(item?.id);
+        const employeeId = prior?.employeeId || existing.employeeId;
+        if (!prior || item.pieceworkAccrued != null || prior.pieceworkAccrued == null || !policy.isSeniorEmployee(employeeId) ||
+            (item.employeeId || input.employeeId || existing.employeeId) !== employeeId) return item;
+        return { ...item, pieceworkAccrued: prior.pieceworkAccrued };
+      });
+    }
+    if (Array.isArray(input.detailPerformers)) {
+      const byEmployee = new Map((existing.detailPerformers ?? []).map((member) => [member.employeeId, member]));
+      input.detailPerformers = input.detailPerformers.map((member) => {
+        const prior = byEmployee.get(member?.employeeId);
+        if (!prior || member.percent > 0 || member.rateOverrides != null || !policy.isSeniorEmployee(member.employeeId)) return member;
+        return prior;
+      });
+    }
+  }
+
   function saveCatalog(enterprise, type, id, input, now, payrollPolicy) {
     if (type === 'vehicle-categories') {
       if (enterprise !== 'wash') throw new RequestError(404, 'Справочник доступен на автомойке.');
@@ -2157,7 +2205,7 @@ export function createWorkspace(databasePath, {
       const requestedPosition = Object.hasOwn(input, 'position')
         ? optionalText(input.position, 'должность сотрудника', 120)
         : currentPosition;
-      if (requestedPosition && requestedPosition !== currentPosition && !employeePositions.includes(requestedPosition)) {
+      if (requestedPosition && requestedPosition !== currentPosition && !isEmployeePositionAllowed(requestedPosition, enterprise)) {
         throw new RequestError(400, 'Выберите должность сотрудника из списка.', 'INVALID_EMPLOYEE_POSITION');
       }
       item.position = requestedPosition === currentPosition ? savedPosition : requestedPosition;
@@ -2604,7 +2652,7 @@ export function createWorkspace(databasePath, {
     const assignments = viewer.entries().map((entry) => ({
       ...entry, id: `assignment-${entry.id}`, kind: 'assignment', title: `Наряд № ${entry.orderNumber}`, message: 'Вам назначили работу по наряду.',
     }));
-    const approvals = accountId && !photoOnly ? orderActions.approvalNotices(accountId) : [];
+    const approvals = accountId && !photoOnly ? orderActions.approvalNotices() : [];
     const notices = assignments.concat(approvals, announcements?.list() ?? [], leads);
     notices.sort((first, second) => second.createdAt.localeCompare(first.createdAt));
     return { notices, unreadCount: notices.filter(({ readAt }) => !readAt).length, supportRevision };
@@ -2951,8 +2999,8 @@ export function createWorkspace(databasePath, {
       const { legacyEnabled: _legacy, status: _providerStatus, ...detail } = providerStates[descriptor.key] ?? {};
       return [descriptor.key, { ...descriptor, ...detail, allowed: available }];
     }));
-    if (includeConfiguration && descriptors.sbp.allowed && !scope.emulator) {
-      descriptors.sbp.dynamicCheckout = sbpCheckout?.settings();
+    if (includeConfiguration && descriptors.sbp.enabled && !scope.emulator) {
+      descriptors.sbp.dynamicCheckout = sbpCheckout?.settings({ includeDetails: true });
     }
     const archivedPayments = includeConfiguration && scope.recoverSandboxPayments && getDemoPayments().hasHistory();
     return { plugins: descriptors, canConfigure: scope.canConfigure, emulator: scope.emulator,
@@ -3004,7 +3052,7 @@ export function createWorkspace(databasePath, {
         requireSbpEnabled(scope);
       };
       authorizeConfiguration();
-      const input = await requestBody(request, 2048);
+      const input = await requestBody(request, check ? 2048 : 12 * 1024);
       authorizeConfiguration();
       if (check) {
         if (Object.keys(input).length) throw new RequestError(400, 'Проверьте параметры запроса.');
@@ -3076,11 +3124,11 @@ export function createWorkspace(databasePath, {
       const plugin = details.plugins[key];
       if (!plugin.allowed) throw new RequestError(403, 'Плагин недоступен для этого филиала.', 'BRANCH_PLUGIN_UNAVAILABLE');
       if (key === 'camera_monitoring') {
+        if (!plugin.enabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED');
         const camera = getBranchCamera();
         const bays = catalogFor(branchEnterprise).bays;
         const cameraContext = { ...bounds, bays, includeSettings: !isShift };
         if (isShift) {
-          if (!plugin.enabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED');
           return camera.state({ ...cameraContext, orders: statements.cameraOrders.all(branchEnterprise) });
         }
         if (method === 'PATCH') return camera.save(input.config, cameraContext);
@@ -3100,6 +3148,7 @@ export function createWorkspace(databasePath, {
         return branchPluginDetails(scope, true);
       }
       if (scope.emulator || action !== 'check' || method !== 'POST') throw new RequestError(404, 'Действие недоступно.');
+      if (!plugin.enabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED');
       paymentAvailability().write.run(key, bounds.now);
       return branchPluginDetails(scope, true);
     }, { readOnly: method === 'GET' });
@@ -3203,6 +3252,7 @@ export function createWorkspace(databasePath, {
       requireServiceSession, requireBillingAdmin, serviceAuth,
       presentState,
     } = authContext;
+    const mayViewPayroll = () => authContext.canViewPayroll ?? (authContext.canViewFinancials !== false);
 
     try {
       if (await handleSbpCheckout(request, response, pathname, authContext)) return;
@@ -3276,6 +3326,7 @@ export function createWorkspace(databasePath, {
           messengerPlugin?.requireAvailable('messenger');
         }
         requireMaxAdmin();
+        if (!attemptId) messengerPlugin?.requireEnabled('messenger');
         if (method === 'POST') {
           authContext.limitMessengerAction?.('max_pair');
           const { accountId } = await requestBody(request, 1024);
@@ -3283,6 +3334,7 @@ export function createWorkspace(databasePath, {
             throw new RequestError(400, 'Не удалось определить аккаунт MAX.');
           }
           requireMaxAdmin();
+          messengerPlugin?.requireEnabled('messenger');
           return sendJson(response, 200, maxConnectionView(getMaxConnection().start(session.editScope, requireMaxAdmin, accountId)));
         }
         const connection = getMaxConnection();
@@ -3506,6 +3558,8 @@ export function createWorkspace(databasePath, {
       }
       if (pathname.startsWith('/api/employees/')) {
         const enterprise = enterpriseKey(url.searchParams.get('enterprise') ?? branchEnterprise ?? 'service');
+        const employee = /^\/api\/employees\/([\w-]+)\/documents(?:\/|$)/.exec(pathname);
+        if (employee) authContext.verifyBranchPayrollEmployee?.(employee[1]);
         if (await staffScopes[enterprise].documents(request, response, pathname, { requireServiceSession, sendJson })) return;
       }
       if (method === 'GET' && pathname === '/api/state') {
@@ -3516,11 +3570,11 @@ export function createWorkspace(databasePath, {
           if (expected !== null) offlineAccount(session, expected);
         }
         const now = new Date().toISOString();
-        if (authContext.canViewFinancials !== false && staffScopes[enterprise].months.needsClose(now)) {
+        if (mayViewPayroll() && staffScopes[enterprise].months.needsClose(now)) {
           transact(() => closeMotivationMonths(now, enterprise));
         }
         const snapshot = state(enterprise);
-        if (authContext.canViewFinancials !== false) snapshot.employeePayrollBalances = payrollBalancesForState(enterprise, snapshot, now);
+        if (mayViewPayroll()) snapshot.employeePayrollBalances = payrollBalancesForState(enterprise, snapshot, now);
         if (enterprise === 'wash') snapshot.washCheckoutSettings = viewWashCheckout(snapshot.washCheckoutSettings, request, authContext.branchPlugins);
         if (authContext.demoPayments?.recoveryOnly) {
           snapshot.demoPayments = { enabled: false, canConfigure: false };
@@ -3951,9 +4005,12 @@ export function createWorkspace(databasePath, {
         const input = method === 'DELETE' ? {} : await requestBody(request);
         requireServiceSession(request);
         const shift = transact(() => {
-          if (authContext.isWorkspaceManager?.(input.employeeId) || (id && authContext.isWorkspaceManager?.(serviceRecords.findShift(id)?.employeeId))) {
+          const currentEmployeeId = id && serviceRecords.findShift(id)?.employeeId;
+          if (authContext.isWorkspaceManager?.(input.employeeId) || authContext.isWorkspaceManager?.(currentEmployeeId)) {
             throw new RequestError(403, 'График управляющего ведёт владелец компании в разделе «Команда».', 'STAFF_MANAGER_TEAM_ONLY');
           }
+          authContext.verifyBranchPayrollEmployee?.(currentEmployeeId);
+          if (input.employeeId !== currentEmployeeId) authContext.verifyBranchPayrollEmployee?.(input.employeeId);
           if (method === 'DELETE') return serviceRecords.deleteShift(id);
           if (!id && ['startDate', 'endDate', 'weekdays'].some(field => Object.hasOwn(input, field))) {
             if (enterpriseKey(input.enterprise ?? branchEnterprise ?? 'service') !== 'service') {
@@ -4099,7 +4156,10 @@ export function createWorkspace(databasePath, {
           return !clientOrganization?.id || clientOrganization.id === organizationId ? clientOrganization ?? null : null;
         };
         if (method === 'GET' && section === 'current') return sendJson(response, 200, authContext.presentOrder?.(saved) ?? saved);
-        if (method === 'GET' && section === 'history') return sendJson(response, 200, orderActions.history(id, authContext.canViewFinancials !== false));
+        if (method === 'GET' && section === 'history') {
+          const history = orderActions.history(id, authContext.canViewFinancials !== false);
+          return sendJson(response, 200, authContext.presentOrderHistory?.(history) ?? history);
+        }
         if (method === 'GET' && section === 'documents') {
           const items = orderActions.documents(id);
           if (url.searchParams.get('preview') !== '1') return sendJson(response, 200, items);
@@ -4430,7 +4490,7 @@ export function createWorkspace(databasePath, {
       const demoPayments = authContext.demoPayments && (addPayment || addRefund || checksDemoPayment)
         ? getDemoPayments() : undefined;
       const authorizeSbpPayment = () => requireManualSbp(authContext.branchPlugins);
-      const canEditDetailShares = authContext.canViewFinancials !== false;
+      const canEditDetailShares = mayViewPayroll();
       const result = transact(() => {
         const payrollPolicy = ((enterprise === 'service' && orderWrite) || (editCatalog && catalog[1] === 'employees'))
           ? staffPayrollPolicy(enterprise, authContext.seniorPayrollAccess?.(), authContext.workspaceManagerIds?.()) : undefined;
@@ -4483,7 +4543,8 @@ export function createWorkspace(databasePath, {
       }
       if (detailing || (enterprise === 'service' && (createOrder || editOrder)) || (washLive && enterprise === 'wash')) wakeNotificationStreams();
       const view = (createOrder || editOrder || addPayment || addRefund)
-        ? authContext.presentOrder?.(result) ?? result : result;
+        ? authContext.presentOrder?.(result) ?? result
+        : editCatalog && catalog[1] === 'employees' ? authContext.presentEmployee?.(result) ?? result : result;
       return sendJson(response, method === 'POST' ? 201 : 200, view);
     } catch (error) {
       if (error instanceof RequestError) return sendRequestError(response, error);
@@ -4536,6 +4597,14 @@ export function createWorkspace(databasePath, {
     hasEmployee: activeBranchEmployee,
     issueOrderEditGrant: (session, order) => createOrderEditGrant(orderEditSession(session), order, orderEditScope),
     notificationFeed: (options) => notificationFeed(options, assignmentViewer(options)),
+    dashboard: getDashboard,
+    dashboardCall,
+    dashboardConversation(id, demoScope) {
+      if (demoScope && isDetailingDemoConversation(id)) {
+        return detailingDemoMessenger?.inbox(demoScope, { readOnly: true })?.conversations.find(entry => entry.id === id);
+      }
+      return getServiceMessenger().getContactConversation(id, { readOnly: true });
+    },
     memberMotivation, saveMemberMotivation, saveMemberMotivationScheme,
     teamSchedule, postTeamSchedule,
     teamPayrollBalances,
@@ -4551,6 +4620,9 @@ export function createWorkspace(databasePath, {
         if (!activeBranchEmployee(employeeId)) throw new RequestError(404, 'Действующая карточка сотрудника в филиале не найдена.');
       });
     },
+    branchPayrollCards: ({ includeDismissed = false } = {}) => catalogFor(branchEnterprise ?? 'service').employees
+      .filter(({ dismissed }) => includeDismissed || !dismissed)
+      .map(({ id, name, position, phone, motivationId }) => ({ id, name, position, phone, motivationId })),
     employeeChoices: () => catalogFor(branchEnterprise ?? 'service').employees.filter(({ dismissed }) => !dismissed)
       .map(({ id, name, position }) => ({ id, name, position })),
   };

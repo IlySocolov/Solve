@@ -539,7 +539,7 @@ test('disabling Messenger stops MAX sync and new sends but settles an already di
   assert.deepEqual(messenger.messages(id).messages.map(({ id: messageId }) => messageId), ['before-disabled', 'confirmed-send']);
 });
 
-test('new live incoming MAX messages notify both viewers and keep each read position independently', async (t) => {
+test('new live incoming MAX messages notify both viewers and share the conversation read position', async (t) => {
   const db = new DatabaseSync(':memory:');
   const transport = fakeTransport();
   const messenger = createServiceMessenger(db);
@@ -568,10 +568,10 @@ test('new live incoming MAX messages notify both viewers and keep each read posi
   messenger.markRead(id, outgoing.id, 'colleague');
   const ownerInbox = messenger.inbox({ userId: 'owner' });
   assert.equal(ownerInbox.unread, 0);
-  assert.equal(ownerInbox.conversations[0].notificationUnread, 1);
+  assert.equal(ownerInbox.conversations[0].notificationUnread, 0);
   assert.equal(messenger.inbox({ userId: 'colleague' }).notificationUnread, 0);
   messenger.markRead(id, older.id, 'owner');
-  assert.equal(messenger.inbox({ userId: 'owner' }).notificationUnread, 1);
+  assert.equal(messenger.inbox({ userId: 'owner' }).notificationUnread, 0);
   messenger.markRead(id, outgoing.id, 'owner');
   assert.equal(messenger.inbox({ userId: 'owner' }).notificationUnread, 0);
   assert.equal(messenger.inbox({ userId: 'owner' }).conversations[0].notificationCursor, null);
@@ -582,6 +582,7 @@ test('new live incoming MAX messages notify both viewers and keep each read posi
   assert.equal(messenger.inbox({ userId: 'colleague' }).notificationUnread, 0);
   const next = postMessage('another', '04');
   link.onConversation({ id: 'chat', messages: [next] }, next.id);
+  messenger.markRead(id, outgoing.id, 'owner');
   for (const userId of ['owner', 'colleague']) {
     const inbox = messenger.inbox({ userId });
     assert.equal(inbox.notificationUnread, 1);

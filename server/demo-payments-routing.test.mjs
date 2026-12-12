@@ -345,7 +345,7 @@ test('branch plugins toggle independently and recover existing operations in bot
     const scope = { tenantId: branch.tenantId, branchId: branch.id };
     await configure(request, branch);
     await toggle(branch, 'camera_monitoring', false, 403, 'manager');
-    await request(branch, '/branch-plugins', { role: 'manager', expected: 403 });
+    assert.equal((await request(branch, '/branch-plugins', { role: 'manager' })).canConfigure, true);
     const current = workspace(branch);
     const entry = { name: `Тестовый пост ${randomUUID()}` };
     if (branch.enterprise === 'wash') current.saveWashBoxes({ boxes: [...current.washBoxes(), entry] }, 'platform-owner');

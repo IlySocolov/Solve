@@ -35,7 +35,7 @@ async function installShell() {
     const cache = await caches.open(CACHE_NAME)
     try {
       await cache.addAll(PRECACHE.urls.map((path) => new Request(new URL(path, self.location.origin), {
-        cache: builtAsset.test(path) ? 'default' : 'reload', credentials: 'omit', redirect: 'error',
+        cache: path !== offlineShell && builtAsset.test(path) ? 'default' : 'reload', credentials: 'omit', redirect: 'error',
       })))
     } catch (error) {
       await caches.delete(CACHE_NAME)

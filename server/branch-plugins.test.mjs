@@ -39,7 +39,7 @@ test('by default branches have the complete unavailable catalog and trusted lega
   const providerStates = { sbp: { legacyEnabled: true, status: 'ready', secret: 'internal only' } };
   const defaultPlugins = plugins.list(wash).plugins;
   assert.deepEqual(defaultPlugins.map((item) => item.key).sort(), [
-    'camera_monitoring', 'fiscal_receipts', 'messenger', 'sbp', 'telephony', 'website_leads',
+    'camera_monitoring', 'dashboard', 'fiscal_receipts', 'messenger', 'sbp', 'telephony', 'website_leads',
   ]);
   assert.ok(defaultPlugins.every((item) => !item.available && !item.enabled && item.status === 'unavailable'));
   const existing = plugins.list(wash, providerStates);
@@ -48,6 +48,16 @@ test('by default branches have the complete unavailable catalog and trusted lega
   assert.deepEqual(item(plugins.list(service), 'sbp'), [false, false, 'unavailable']);
   assert.deepEqual(item(plugins.list(other), 'sbp'), [false, false, 'unavailable']);
   assert.throws(() => plugins.list({ tenantId: other.tenantId, branchId: wash.branchId }), { status: 404 });
+});
+
+test('Dashboard has no provider setup and requires a separate branch activation', (t) => {
+  const { plugins } = fixture(t);
+  assert.throws(() => plugins.requireNewOperation(service, 'dashboard'), { code: 'BRANCH_PLUGIN_UNAVAILABLE' });
+  assert.deepEqual(item(plugins.setEnabled(service, 'dashboard', true, 'admin'), 'dashboard'), [true, true, 'ready']);
+  assert.equal(plugins.requireNewOperation(service, 'dashboard').label, 'Dashboard Marketing');
+  assert.deepEqual(item(plugins.list(wash), 'dashboard'), [false, false, 'unavailable']);
+  plugins.setEnabled(service, 'dashboard', false, 'admin');
+  assert.throws(() => plugins.requireNewOperation(service, 'dashboard'), { code: 'BRANCH_PLUGIN_DISABLED' });
 });
 
 test('legacy migration freezes grants once and leaves earlier decisions intact', (t) => {

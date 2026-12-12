@@ -395,7 +395,7 @@ function StaffMotivationField({ base, member, branchName, record, loading, onSav
   const selected = draft ?? motivationId ?? ''
   const assigned = schemes.find(({ id }) => id === motivationId)
   const canAssign = record.canAssign ?? record.canEdit !== false
-  const canManage = record.canEdit === true && member.role === 'manager'
+  const canManage = record.canEdit === true
 
   function open(event, mode, scheme = null) {
     const opener = event.currentTarget
@@ -777,6 +777,49 @@ function Team({ base, branches, teamRevision, userId, showPayroll, memberId, onO
   </>
 }
 
+function ManagedTeamMember({ base, member, branches, onClose }) {
+  const [records, setRecords] = useState(null)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const reload = () => setRevision((value) => value + 1)
+  const memberLinks = Object.fromEntries(member.branches.filter(({ employeeId }) => employeeId)
+    .map(({ branchId, employeeId }) => [branchId, employeeId]))
+  const employee = { id: member.memberId, name: member.name, role: member.role,
+    branchIds: Object.keys(memberLinks), employeeLinks: memberLinks }
+  useEffect(() => {
+    const controller = new AbortController()
+    request(`${base}/staff-motivation?memberId=${encodeURIComponent(member.memberId)}`, { signal: controller.signal })
+      .then(({ branches }) => { setRecords(branches); setError('') })
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason.message) })
+    return () => controller.abort()
+  }, [base, member.memberId, revision])
+  return <article className="tc-team-member">
+    <header className="tc-team-member-heading">
+      <button className="tc-button" type="button" onClick={onClose}><Icon name="chevLeft" size={16} />К команде</button>
+      <div className="tc-team-member-title"><div><h2>{member.name}</h2><p className="tc-muted">{tenantRoles[member.role]}</p></div></div>
+    </header>
+    <section className="tc-panel tc-team-member-details" aria-label="Мотивация">
+      <h2>Мотивация</h2>
+      {error && <p className="tc-error" role="alert">{error}</p>}
+      {!records && !error && <CrmLoading label="Загрузка мотивации" />}
+      {records?.length === 0 && <p className="tc-muted">Доступных карточек для расчёта зарплаты пока нет.</p>}
+      {records?.map((record) => <StaffMotivationField key={record.branchId} base={base} member={employee}
+        branchName={branches.find(({ id }) => id === record.branchId)?.name ?? record.branchId} record={record}
+        onReload={reload} onSaved={(saved) => setRecords((current) => current.map((item) => item.branchId === saved.branchId ? saved : item))} />)}
+    </section>
+    <Suspense fallback={<CrmLoading label="Загрузка графика и начислений" />}>
+      <TeamMemberSchedule base={base} member={employee} branches={branches} />
+    </Suspense>
+  </article>
+}
+
+function ManagedTeam({ base, branches, teamRevision, payoutRevision, onOpenPayouts }) {
+  const [member, setMember] = useState(null)
+  return member ? <ManagedTeamMember base={base} member={member} branches={branches} onClose={() => setMember(null)} />
+    : <TeamPayroll base={base} branches={branches} teamRevision={teamRevision} payoutRevision={payoutRevision}
+      onOpenHistory={onOpenPayouts} onManageMember={setMember} managesTeam />
+}
+
 function BranchList({ session, base }) {
   const canOpen = session.access.canRead && session.tenant.status === 'active'
   const branches = availableBranches(session)
@@ -856,7 +899,9 @@ function Support({ base, owner, userId, refreshKey, onRead }) {
 
 function Portal({ session, logout }) {
   const isOwner = session.role === 'owner'
-  const canSeeFinance = isOwner || session.role === 'manager'
+  const isManager = session.role === 'manager'
+  const canSeeFinance = isOwner || isManager
+  const canSeePersonalPayroll = isManager || ['administrator', 'receptionist'].includes(session.role)
   const canBill = isOwner || session.role === 'accountant'
   const showBranches = session.role !== 'accountant'
   const base = '/t/' + session.tenant.slug
@@ -871,12 +916,12 @@ function Portal({ session, logout }) {
   const targetMatch = canBill && billingTargetRoute.exec(fragment)
   const billingTarget = targetMatch && { kind: targetMatch[1].toLowerCase(), id: targetMatch[2] }
   const [section, search] = fragment.split('?')
-  const financeRoute = isOwner ? financeTabs.find(([route]) => section === '#' + route)?.[0]
-    : canSeeFinance && section === '#finance' ? 'finance' : undefined
+  const financeRoute = canSeeFinance ? financeTabs.find(([route]) => section === '#' + route)?.[0] : undefined
+  const personalPayroll = canSeePersonalPayroll && section === '#my-payroll'
   const payoutHistory = financeRoute === 'finance/payouts'
   const journal = financeRoute !== 'finance' && !payoutHistory ? financeRoute?.split('/')[1] : undefined
   const watchPayroll = session.tenant.status === 'active' && session.access.canRead &&
-    (financeRoute === 'finance' || journal === 'expenses' || payoutHistory)
+    (financeRoute === 'finance' || journal === 'expenses' || payoutHistory || (isManager && section === '#team'))
   const initialEmployee = payoutHistory ? new URLSearchParams(search).get('employee') ?? '' : ''
   const teamMemberId = memberIdFromHash(section)
   const teamMembers = section === teamMembersHash || teamMemberId !== null
@@ -884,7 +929,8 @@ function Portal({ session, logout }) {
   if (fragment === '#support') view = 'support'
   if (canBill && (fragment === '#billing' || fragment.startsWith('#billing/'))) view = 'billing'
   if (financeRoute) view = 'finance'
-  if (isOwner && (section === '#team' || teamMembers)) view = 'team'
+  if (personalPayroll) view = 'my-payroll'
+  if ((isOwner || isManager) && (section === '#team' || (isOwner && teamMembers))) view = 'team'
   const [supportRevision, setSupportRevision] = useState('')
   const [seenSupport, setSeenSupport] = useState(null)
   const [payoutRevision, setPayoutRevision] = useState('')
@@ -934,25 +980,31 @@ function Portal({ session, logout }) {
         {showBranches && <button type="button" aria-current={view === 'branches' ? 'page' : undefined} onClick={() => navigate('branches')}>Филиалы</button>}
         {canSeeFinance && <button type="button" aria-current={view === 'finance' ? 'page' : undefined} onClick={() => navigate('finance')}>Финансы</button>}
         {canBill && <button type="button" aria-current={view === 'billing' ? 'page' : undefined} onClick={() => navigate('billing')}>Подписка и оплата</button>}
-        {isOwner && <button type="button" aria-current={view === 'team' ? 'page' : undefined} onClick={() => navigate('team')}>Команда</button>}
+        {(isOwner || isManager) && <button type="button" aria-current={view === 'team' ? 'page' : undefined} onClick={() => navigate('team')}>Команда</button>}
+        {canSeePersonalPayroll && <button type="button" aria-current={view === 'my-payroll' ? 'page' : undefined} onClick={() => navigate('my-payroll')}>Моя зарплата</button>}
         <button type="button" aria-current={view === 'support' ? 'page' : undefined} onClick={() => navigate('support')}>Поддержка</button>
       </nav>
       {view === 'branches' && <BranchList session={session} base={base} />}
       {view === 'finance' && <>
-        {isOwner && <nav className="tc-subnav" aria-label="Разделы финансов">
+        <nav className="tc-subnav" aria-label="Разделы финансов">
           {financeTabs.map(([route, label]) => <button key={route} type="button"
             aria-current={financeRoute === route ? 'page' : undefined}
             onClick={() => { if (financeRoute !== route) navigate(route) }}>{label}</button>)}
-        </nav>}
+        </nav>
         <Suspense fallback={<CrmLoading label="Загрузка финансов" />}>
           {financeRoute === 'finance' && <OwnerFinance key={`${base}:${session.user.id}`} base={base} branches={session.branches}
             filters={financeFilters} onFiltersChange={setFinanceFilters} showPayroll={isOwner} payoutRevision={payoutRevision} />}
           {journal && <OwnerFinanceJournal key={`${base}:${journal}`} kind={journal} base={base} branches={session.branches} filters={financeFilters}
-            onFiltersChange={setFinanceFilters} payoutRevision={journal === 'expenses' ? payoutRevision : undefined} />}
+            onFiltersChange={setFinanceFilters} payoutRevision={journal === 'expenses' ? payoutRevision : undefined} teamPayrollOnly={isManager} />}
           {payoutHistory && <OwnerPayoutHistory key={`${base}:${initialEmployee}`} base={base} initialEmployee={initialEmployee}
             payoutRevision={payoutRevision} />}
         </Suspense>
       </>}
+      {view === 'my-payroll' && <Suspense fallback={<CrmLoading label="Загрузка зарплаты" />}>
+        <OwnerPayoutHistory key={session.user.id} base={base} personal />
+      </Suspense>}
+      {view === 'team' && isManager && <ManagedTeam key={`${session.user.id}:${session.teamRevision}`} base={base} branches={session.branches}
+        teamRevision={session.teamRevision} payoutRevision={payoutRevision} onOpenPayouts={openPayouts} />}
       {view === 'billing' && canBill && <Billing base={base} signalKey={version} billingRevision={session.billingRevision} target={billingTarget} />}
       {view === 'team' && isOwner && <>
         <nav className="tc-subnav" aria-label="Разделы команды">
@@ -987,10 +1039,10 @@ function ReadOnlyBranch({ session, branch, logout }) {
   }, [base, enterprise, reload])
   const orders = data?.orders
   return <PortalFrame actions={<>
-    {enterprise === 'wash' ? <TenantCommunications tenantSlug={session.tenant.slug} companyPath={session.tenant.path}
+    {session.role !== 'receptionist' && (enterprise === 'wash' ? <TenantCommunications tenantSlug={session.tenant.slug} companyPath={session.tenant.path}
       userId={session.user.id} endpoint={'/api' + session.tenant.path + '/notifications'} />
-      : <div className="tenant-communications"><ServiceNotifications companyPath={session.tenant.path} endpoint={'/api' + base + '/notifications'} /></div>}
-    <a className="tc-button" href={base + workplacesView}>{enterprise === 'wash' ? 'Боксы' : 'Посты'}</a>
+      : <div className="tenant-communications"><ServiceNotifications companyPath={session.tenant.path} endpoint={'/api' + base + '/notifications'} /></div>)}
+    {session.role !== 'receptionist' && <a className="tc-button" href={base + workplacesView}>{enterprise === 'wash' ? 'Боксы' : 'Посты'}</a>}
     <a className="tc-button" href={session.tenant.path}>К филиалам</a><button className="tc-button" type="button" onClick={logout}>Выйти</button>
   </>}><main className="tc-portal-main">
     <div className="tc-company-top"><div><p className="tc-muted">{session.tenant.name}</p><h1>{branch.name}</h1></div><span className="tc-status">Только чтение</span></div>
@@ -1192,14 +1244,14 @@ function CompanyEntry() {
         session.access.canWrite && !photoOrders)
       return <>
         <Workspace session={session} branch={branch} logout={logout} error={connectionOffline ? '' : error} dismissError={dismissError}
-          cachedSession={cachedSession} photoOrders={photoOrders} workplaces={view === 'workplaces'} connectionOffline={connectionOffline} />
+          cachedSession={cachedSession} photoOrders={photoOrders} workplaces={view === 'workplaces' && session.role !== 'receptionist'} connectionOffline={connectionOffline} />
         {(!session.access.canWrite || photoOrders) && !canOpenWashStaff(session, branch) &&
           <CrmErrorNotice message={error} onDismiss={dismissError} />}
       </>
     }
   }
   return <>
-    <Portal key={session.tenant.id} session={session} logout={logout} />
+    <Portal key={`${session.tenant.id}:${session.user.id}:${session.role}`} session={session} logout={logout} />
     <CrmErrorNotice message={error} onDismiss={dismissError} />
   </>
 }

@@ -112,7 +112,7 @@ function DetailPagination({ title, report, onChange }) {
   </nav>
 }
 
-export default function OwnerFinanceJournal({ base, branches, filters, onFiltersChange, kind = 'refunds', payoutRevision }) {
+export default function OwnerFinanceJournal({ base, branches, filters, onFiltersChange, kind = 'refunds', payoutRevision, teamPayrollOnly }) {
   const detail = details[kind]
   const [category, setCategory] = useState('')
   const payroll = category === 'payroll'
@@ -135,6 +135,7 @@ export default function OwnerFinanceJournal({ base, branches, filters, onFilters
   const current = endpoint && snapshot?.endpoint === endpoint && snapshot.revision === revision ? snapshot : null
   const report = current?.report
   const expenseBreakdown = kind === 'expenses' && !category && report?.categoryTotals
+  const categoryLabel = (id, label) => id === 'payroll' && teamPayrollOnly ? 'Выплаты команде' : label
   const knownBranches = [...new Map([...branches, ...(snapshot?.branches ?? [])].map((branch) => [branch.id, branch])).values()]
 
   useEffect(() => {
@@ -171,7 +172,7 @@ export default function OwnerFinanceJournal({ base, branches, filters, onFilters
     <h2>{detail.title}</h2>
     {kind === 'expenses' && <div className="tc-payout-periods" role="group" aria-label="Категории расходов">
       {expenseCategories.map(([id, label]) => <button key={id} type="button" className="tc-button"
-        aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}
+        aria-pressed={category === id} onClick={() => setCategory(id)}>{categoryLabel(id, label)}</button>)}
     </div>}
     <div className="tc-payout-filters tc-finance-detail-filters">
       <label>Начало периода<input type="date" name={`${fieldPrefix}From`} value={from}
@@ -192,10 +193,11 @@ export default function OwnerFinanceJournal({ base, branches, filters, onFilters
     {report && <>
       <dl className={`tc-payout-totals${expenseBreakdown ? ' tc-expense-totals' : ''}`} aria-label="Итог по выбранным фильтрам">
         <div><dt>Всего {activeDetail.plural}</dt><dd>{countLabel(report.totals.count)}</dd></div>
-        <div><dt>{kind === 'expenses' && !category ? 'Общие расходы' : activeDetail.total}</dt><dd>{moneyLabel(report.totals.amountKopecks)}</dd></div>
+        <div><dt>{kind === 'expenses' && !category ? (teamPayrollOnly ? 'Расходы по журналу' : 'Общие расходы') : activeDetail.total}</dt>
+          <dd>{moneyLabel(report.totals.amountKopecks)}</dd></div>
         {expenseBreakdown && <>
           {expenseCategories.slice(1).map(([id, label]) => <div key={id}>
-            <dt>{label}</dt><dd>{moneyLabel(expenseBreakdown[id]?.amountKopecks ?? 0)}</dd>
+            <dt>{categoryLabel(id, label)}</dt><dd>{moneyLabel(expenseBreakdown[id]?.amountKopecks ?? 0)}</dd>
           </div>)}
         </>}
       </dl>

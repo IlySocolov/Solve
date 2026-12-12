@@ -37,11 +37,11 @@ const providers = {
       title: 'Статические и динамические QR-коды',
       links: [
         ['НСПК', 'https://sbp.nspk.ru/api/'],
-        ['Сбер', 'https://developers.sber.ru/docs/ru/sber-api/scenarios/transfers/qr-payment/opisanie-servisov'],
+        ['Сбер', 'https://ecomtest.sberbank.ru/promo/SBP_integration.pdf'],
         ['Альфа-Банк', 'https://alfabank.ru/sme/payservice/sbp/docs/dynamic/'],
         ['Т-Банк', 'https://developer.tbank.ru/eacq/api/sbp'],
-        ['ВТБ', 'https://test-pay.vtb.ru/api-developer-docs/'],
-        ['Точка', 'https://developers.tochka.com/docs/tochka-api/opisanie-metodov/sbp-sistema-bystryh-platezhej'],
+        ['ВТБ', 'https://test-pay.vtb.ru/api-developer-docs/#/api-sbp/post_qr_dynamics'],
+        ['Точка Банк', 'https://developers.tochka.com/docs/tochka-api/api/register-qr-code-sbp-v-1-0-qr-code-merchant-merchant-id-account-id-post'],
         ['ЮKassa', 'https://yookassa.ru/developers/payment-acceptance/integration-scenarios/manual-integration/other/sbp'],
       ],
     }],
@@ -69,10 +69,6 @@ export default function LivePaymentProviders({ pluginKey, enterprise, onNavigate
           <a className="btn ghost" href="https://developers.tochka.com/docs/tochka-api/internet-acquiring-integration"
             target="_blank" rel="noreferrer">Подключить интернет-эквайринг</a>
         </div>
-      </details>
-      <details>
-        <summary>Оплата без подключения рабочего места</summary>
-        <p>Примите оплату на терминале банка и внесите подтверждённую сумму в заказ. Чеки оформляйте через кассу. Возврат на карту проводите по процедуре банка.</p>
       </details>
     </>}
     {pluginKey === 'sbp' && <DynamicSbpSettings connection={plugin.dynamicCheckout} onChanged={onChanged} />}

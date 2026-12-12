@@ -61,6 +61,7 @@ export function createExolveWorkspaceRoute(db, databasePath, branchEnterprise, {
       if (!management && authContext.tenant && (current.canUseTelephony ?? current.canUseMessenger) !== true) {
         throw new RequestError(403, 'У вашей учётной записи нет доступа к телефонии.');
       }
+      if (management) return authContext.branchPlugins?.requireEnabled('telephony');
       return authContext.branchPlugins?.requireAvailable('telephony');
     }
     authorize();

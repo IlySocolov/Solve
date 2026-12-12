@@ -12,9 +12,9 @@ function recordId(query, parameter) {
   return id;
 }
 
-function readDetail(workspaces, tenantId, query, parameter, reader) {
+function readDetail(workspaces, tenantId, query, parameter, reader, scope) {
   const id = recordId(query, parameter);
-  const { branchId, selectedBranches: [selected] } = reportBranchScope(workspaces, tenantId, query);
+  const { branchId, selectedBranches: [selected] } = reportBranchScope(workspaces, tenantId, query, scope?.branchIds);
   if (!branchId) throw new RequestError(400, 'Выберите филиал.');
   const record = selected?.path && withFinanceDatabase(selected, (database, enterprise) => reader(database, enterprise, id));
   if (!record) throw new RequestError(404, 'Запись в филиале не найдена.');
@@ -124,10 +124,10 @@ function readExpense(database, enterprise, id) {
   };
 }
 
-export function readOwnerOrderDetail(workspaces, tenantId, query) {
-  return readDetail(workspaces, tenantId, query, 'order', readOrder);
+export function readOwnerOrderDetail(workspaces, tenantId, query, scope) {
+  return readDetail(workspaces, tenantId, query, 'order', readOrder, scope);
 }
 
-export function readOwnerExpenseDetail(workspaces, tenantId, query) {
-  return readDetail(workspaces, tenantId, query, 'expense', readExpense);
+export function readOwnerExpenseDetail(workspaces, tenantId, query, scope) {
+  return readDetail(workspaces, tenantId, query, 'expense', readExpense, scope);
 }

@@ -1,0 +1,56 @@
+.dashboard-status-control {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+:is(.dashboard-status-select, .dashboard-status-badge) {
+  --dashboard-status-tone: var(--muted, #a9a09a);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--line, #7776);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--dashboard-status-tone) 10%, transparent);
+  color: var(--dashboard-status-tone);
+  font-size: .79rem;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+:is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="new"] { --dashboard-status-tone: #83b9fd; }
+:is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="in_progress"] { --dashboard-status-tone: var(--accent, #ffa575); }
+:is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="postponed"] { --dashboard-status-tone: #eac278; }
+:is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="realized"] { --dashboard-status-tone: #89c598; }
+:is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="closed"] { --dashboard-status-tone: #bdb4c4; }
+[data-theme="light"] :is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="new"] { --dashboard-status-tone: #2264a8; }
+[data-theme="light"] :is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="in_progress"] { --dashboard-status-tone: #99441a; }
+[data-theme="light"] :is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="postponed"] { --dashboard-status-tone: #855810; }
+[data-theme="light"] :is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="realized"] { --dashboard-status-tone: #2c7145; }
+[data-theme="light"] :is(.dashboard-status-select, .dashboard-status-badge, .dashboard-status-select option, .crm-marketing-dashboard-column)[data-status="closed"] { --dashboard-status-tone: #655b6e; }
+.dashboard-status-select:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.dashboard-status-select:has(select:enabled):hover { border-color: currentColor; }
+.dashboard-status-dot { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; flex: none; }
+:is(.dashboard-status-select, .dashboard-status-badge)[data-status] .dashboard-status-dot { background: currentColor; }
+.dashboard-status-select > select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.dashboard-status-select > select:disabled { cursor: default; }
+.crm-app .dashboard-status-select > select option[data-status] { color: var(--dashboard-status-tone); }
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .crm-app .dashboard-status-select > select option[data-status]:is(:checked, :hover, :focus-visible):not(:disabled) {
+    background: color-mix(in srgb, var(--dashboard-status-tone) 15%, transparent);
+  }
+  .crm-app .dashboard-status-select > select option[data-status]:checked:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--dashboard-status-tone);
+  }
+  .crm-app .dashboard-status-select > select option[data-status]::checkmark { color: var(--dashboard-status-tone); }
+}
+
+.dashboard-status-error { max-width: 15rem; margin-top: 4px; color: var(--red, #ec8c84); font-size: .75rem; }

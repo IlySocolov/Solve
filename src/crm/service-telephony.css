@@ -65,6 +65,14 @@
 
 .crm-telephony-call-main { grid-area: caller; display: grid; justify-items: start; gap: 2px; min-width: 0; }
 .crm-telephony-call-number { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.crm-telephony-call-number:has(> .dashboard-status-control), .crm-telephony-popup-number {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.crm-telephony-call-number > .dashboard-status-control { overflow-wrap: anywhere; }
 .crm-telephony-dial {
   display: grid;
   flex: none;
@@ -82,14 +90,13 @@
 .crm-telephony-dial:focus-visible { outline: 2px solid var(--crm-focus-ring, var(--accent)); outline-offset: 2px; }
 .crm-telephony-call-time { grid-area: time; display: flex; align-items: center; gap: 5px 8px; }
 .crm-telephony-call-time time { font-variant-numeric: tabular-nums; }
-.crm-telephony-statuses {
+.crm-telephony-call-status {
   grid-area: status;
   display: grid;
   min-width: 0;
   justify-items: start;
-  gap: 5px;
 }
-.crm-telephony-statuses .crm-badge { white-space: normal; overflow-wrap: anywhere; }
+.crm-telephony-call-status .crm-badge { white-space: normal; overflow-wrap: anywhere; }
 .crm-telephony-calls .crm-telephony-actions { grid-area: actions; justify-content: flex-end; }
 .crm-telephony-calls .crm-telephony-recording { grid-area: recording; justify-self: center; }
 

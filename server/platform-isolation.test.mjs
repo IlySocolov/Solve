@@ -13,7 +13,7 @@ const email = 'admin@integration.example';
 const password = 'Local integration fixture passphrase';
 const localPin = '1593';
 const tempPrefix = 'carwash-isolation-';
-const branchPluginKeys = ['camera_monitoring', 'fiscal_receipts', 'sbp', 'telephony', 'messenger', 'website_leads'];
+const branchPluginKeys = ['camera_monitoring', 'fiscal_receipts', 'sbp', 'telephony', 'messenger', 'website_leads', 'dashboard'];
 
 async function startServer(t, sharedDirectory) {
   const tempRoot = resolve(tmpdir());
@@ -207,7 +207,7 @@ test('only the company owner can manage senior payroll in all branch types', { t
   async function account(role, emailPrefix = role) {
     const { data: invite } = await platform(platformPath + '/invitations', { method: 'POST', status: 201,
       body: { role, email: `${emailPrefix}@payroll.example`,
-        branchIds: role === 'owner' ? [] : role === 'administrator' ? [service.id] : [service.id, wash.id, detailing.id] } });
+        branchIds: role === 'owner' ? [] : ['administrator', 'receptionist'].includes(role) ? [service.id] : [service.id, wash.id, detailing.id] } });
     const { data: { user }, cookie } = await guest('/api/tenant/invitations/accept', { method: 'POST',
       body: { token: invite.link.split('#')[1], email: invite.email, password } });
     return { id: user.id, request: as(cookie) };
@@ -242,7 +242,11 @@ test('only the company owner can manage senior payroll in all branch types', { t
   const teamPayrollPath = `/api/t/${slug}/staff-payroll`;
   const teamSchedulePath = `/api/t/${slug}/staff-schedule`;
   await guest(teamPayrollPath, { status: 401 });
-  await manager.request(teamPayrollPath, { status: 403 });
+  const { data: provisional } = await manager.request(teamPayrollPath);
+  assert.ok(provisional.managers.every(({ name }) => name !== 'Второй руководитель'));
+  const unlinked = provisional.managers.find(({ memberId }) => memberId === administrator.id);
+  assert.equal(unlinked.role, 'administrator');
+  assert.deepEqual(unlinked.branches.map(({ branchId, employeeId }) => [branchId, employeeId]), [[service.id, null]]);
   await administrator.request(teamPayrollPath, { status: 403 });
   const { data: beforeLink } = await owner.request(teamPayrollPath);
   assert.equal(beforeLink.canRecord, true);
@@ -263,6 +267,8 @@ test('only the company owner can manage senior payroll in all branch types', { t
     assert.equal(state.employees.find(({ id }) => id === titled.id).payrollRestricted, true);
     assert.equal(state.employees.find(({ id }) => id === junior.id).payrollRestricted, undefined);
     assert.equal(state.staffGroups.find(({ id }) => id === seniorScheme.id).payrollRestricted, true);
+    assert.deepEqual(state.staffGroups.find(({ id }) => id === seniorScheme.id).rules, []);
+    assert.equal(state.employees.find(({ id }) => id === linked.id).compensation, undefined);
 
     const employeePath = '/catalog/employees/' + linked.id;
     const comp = { compensation: { type: 'salary', amount: 15000 } };
@@ -303,7 +309,7 @@ test('only the company owner can manage senior payroll in all branch types', { t
     const ownerSettlement = { memberId: manager.id, branchId: target.id, employeeId: linked.id,
       expectedKopecks: 80000, amountKopecks: 30000, requestId: randomUUID() };
     const recordFromTeam = (account, body, status) => account.request(teamPayrollPath, { method: 'POST', body, status });
-    await recordFromTeam(manager, ownerSettlement, 403);
+    await recordFromTeam(manager, { ...ownerSettlement, employeeKey: `member:${manager.id}` }, 404);
     await recordFromTeam(administrator, ownerSettlement, 403);
     await recordFromTeam(owner, { ...ownerSettlement, branchId: unassigned.id }, 404);
     await recordFromTeam(owner, { ...ownerSettlement, employeeId: junior.id }, 404);
@@ -342,12 +348,21 @@ test('only the company owner can manage senior payroll in all branch types', { t
     const settlement = { employeeId: junior.id, expectedKopecks: balance.amountKopecks, requestId: randomUUID() };
     const stale = await request(manager, '/employee-payouts/settle', 'POST', { ...settlement, expectedKopecks: 80000 }, 409);
     assert.equal(stale.data.code, 'STAFF_PAYROLL_BALANCE_CHANGED');
-    const first = await request(manager, '/employee-payouts/settle', 'POST', settlement, 201);
-    const repeated = await request(manager, '/employee-payouts/settle', 'POST', settlement, 201);
+    const employeeKey = `card:${target.id}:${junior.id}`;
+    const subordinateSettlement = { ...settlement, branchId: target.id, employeeKey };
+    const teamPayout = (body, status) => manager.request(teamPayrollPath, { method: 'POST', body, status });
+    await teamPayout({ ...subordinateSettlement, branchId: unassigned.id }, 404);
+    await teamPayout({ ...subordinateSettlement, employeeId: linked.id, employeeKey: `member:${manager.id}` }, 404);
+    const first = await teamPayout(subordinateSettlement, 201);
+    const repeated = await teamPayout(subordinateSettlement, 201);
     assert.equal(first.data.id, repeated.data.id);
     assert.equal(first.data.amount, 550);
     const settled = (await request(manager, '/state')).data.employeePayrollBalances.find(({ employeeId }) => employeeId === junior.id);
     assert.deepEqual(settled, { employeeId: junior.id, accruedKopecks: 80000, paidKopecks: 80000, amountKopecks: 0 });
+    const managerState = (await request(manager, '/state')).data;
+    for (const ledger of [managerState.employeePayouts, managerState.employeeMotivationAccruals, managerState.employeePayrollBalances]) {
+      assert.ok(ledger.every(({ employeeId }) => employeeId === junior.id));
+    }
     await request(administrator, '/catalog/employees/' + junior.id, 'PATCH', comp, target.id === service.id ? 403 : 404);
     if (target.enterprise === 'service') {
       await blocked('/orders', 'POST', { plate: 'А212ММ777', clientName: 'Клиент',
@@ -361,7 +376,9 @@ test('only the company owner can manage senior payroll in all branch types', { t
   const historyQuery = new URLSearchParams({ from: calendarDay, to: calendarDay });
   const historyDay = payoutHistory + '?' + historyQuery;
   await guest(historyDay, { status: 401 });
-  await manager.request(historyDay, { status: 403 });
+  const { data: managerPayoutScope } = await manager.request(historyDay);
+  assert.deepEqual(managerPayoutScope.totals, { count: 6, amountKopecks: 240000 });
+  assert.ok(managerPayoutScope.rows.every(({ employeeName }) => employeeName === 'Мастер участка'));
   await administrator.request(historyDay, { status: 403 });
   const { data: voidedRecord } = await firstBranch.request(owner, '/employee-payouts', 'POST', {
     employeeId: firstBranch.junior.id, kind: 'advance', paidOn: calendarDay, amount: 10, requestId: randomUUID(),
@@ -390,7 +407,20 @@ test('only the company owner can manage senior payroll in all branch types', { t
   const selectedAccruals = (await owner.request(accrualPath + '&branch=' + detailing.id)).data;
   assert.deepEqual(selectedAccruals.totals, { count: 2, amountKopecks: 160000 });
   await guest(accrualPath, { status: 401 });
-  await manager.request(accrualPath, { status: 403 });
+  const { data: hiddenManagerAccruals } = await manager.request(accrualPath);
+  assert.deepEqual(hiddenManagerAccruals.totals, { count: 0, amountKopecks: 0 });
+  const personal = `/api/t/${slug}/finance/personal?${historyQuery}`;
+  const { data: personalAccruals } = await manager.request(personal);
+  assert.deepEqual(personalAccruals.totals, { count: 6, amountKopecks: 480000 });
+  assert.equal(personalAccruals.employee.id, managerKey);
+  assert.deepEqual(personalAccruals.balance, { accruedKopecks: 480000, paidKopecks: 480000, amountKopecks: 0 });
+  const { data: ownPayouts } = await manager.request(personal + '&kind=payouts&branch=' + wash.id);
+  assert.deepEqual(ownPayouts.totals, { count: 3, amountKopecks: 160000 });
+  assert.ok(ownPayouts.rows.every(({ employeeKey }) => employeeKey === managerKey));
+  await manager.request(personal + '&branch=' + unassigned.id, { status: 404 });
+  await manager.request(personal + '&employee=' + encodeURIComponent(managerKey), { status: 400 });
+  await guest(personal, { status: 401 });
+  assert.deepEqual((await administrator.request(personal)).data.totals, { count: 0, amountKopecks: 0 });
   await administrator.request(accrualPath, { status: 403 });
   const technicianKey = `card:${service.id}:${firstBranch.junior.id}`;
   const technicianPayouts = (await owner.request(historyDay + '&employee=' + encodeURIComponent(technicianKey))).data;
@@ -412,7 +442,32 @@ test('only the company owner can manage senior payroll in all branch types', { t
   assert.deepEqual(washOtherExpenses.categoryTotals.payroll, washPayouts.totals);
   assert.ok(washOtherExpenses.rows.every(({ category }) => category === 'other'));
   await owner.request(expensesPath + '&category=payroll', { status: 400 });
-  await manager.request(expensesPath, { status: 403 });
+  const { data: managerExpenses } = await manager.request(expensesPath);
+  assert.deepEqual(managerExpenses.categoryTotals.payroll, managerPayoutScope.totals);
+  assert.equal((await manager.request(`/api/t/${slug}/finance?${historyQuery}`)).data.totals.payrollPayoutsKopecks, 720000);
+  const receptionist = await account('receptionist');
+  for (const [member, position, amountKopecks] of [[administrator, 'Администратор', 15000], [receptionist, 'Мастер-приёмщик', 22000]]) {
+    const { data: card } = await firstBranch.request(owner, '/catalog/employees', 'POST', {
+      name: position, position, motivationId: firstBranch.juniorScheme.id,
+    }, 201);
+    await owner.request(`/api/t/${slug}/members/${member.id}`, { method: 'PATCH', body: { employeeLinks: { [service.id]: card.id } } });
+    await firstBranch.request(manager, '/employee-payouts/accruals', 'POST', {
+      employeeId: card.id, quantity: 1, rate: 800, ruleId: firstBranch.juniorScheme.rules[0].id, requestId: randomUUID(),
+    }, 201);
+    const employeeKey = `member:${member.id}`;
+    await manager.request(teamPayrollPath, { method: 'POST', status: 201, body: {
+      employeeKey, branchId: service.id, employeeId: card.id, expectedKopecks: 80000, amountKopecks, requestId: randomUUID(),
+    } });
+    const { data: ownAccruals } = await member.request(personal);
+    assert.deepEqual(ownAccruals.totals, { count: 1, amountKopecks: 80000 });
+    assert.deepEqual(ownAccruals.balance, { accruedKopecks: 80000, paidKopecks: amountKopecks, amountKopecks: 80000 - amountKopecks });
+    const { data: ownLedger } = await member.request(personal + '&kind=payouts');
+    assert.equal(ownLedger.rows.length, 1);
+    assert.equal(ownLedger.rows[0].employeeKey, employeeKey);
+    assert.equal(ownLedger.rows[0].amountKopecks, amountKopecks);
+    await member.request(personal + '&branch=' + wash.id, { status: 404 });
+    await member.request(historyDay, { status: 403 });
+  }
   await owner.request(payoutHistory, { method: 'POST', body: {}, status: 405 });
   const staleAssignment = { memberId: manager.id, branchId: service.id, employeeId: firstBranch.linked.id,
     expectedKopecks: 80000, requestId: randomUUID() };
@@ -549,6 +604,20 @@ test('company owner can assign motivation from the team only through current bra
   assert.deepEqual([adminView.canAssign, adminView.canEdit], [false, false]);
   await apply({ ...adminFields, motivationId: first.id, expectedMotivationId: null }, 403);
   await post({ ...washInput, ...adminFields }, 403);
+  const managerView = (await manager(path + '?memberId=' + administratorId)).data.branches[0];
+  assert.deepEqual([managerView.canAssign, managerView.canEdit], [true, true]);
+  const { data: administratorMotivation } = await post({ ...washInput, ...adminFields, name: 'Часы администратора' }, 201, manager);
+  assert.ok(administratorMotivation.motivationId);
+  const schedulePath = base + '/staff-schedule';
+  await manager(`${schedulePath}?memberId=${administratorId}&branchId=${service.id}`);
+  const { data: scheduled } = await manager(schedulePath + '?from=2026-03-01&to=2026-03-31', { method: 'POST', body: {
+    ...adminFields, action: 'schedule', startsAt: '2026-03-05T09:00', endsAt: '2026-03-05T12:00',
+  } });
+  assert.equal(scheduled.employeeId, administratorCard.id);
+  assert.equal(scheduled.shifts.length, 1);
+  await manager(`${schedulePath}?memberId=${memberId}&branchId=${wash.id}`, { status: 404 });
+  await employee(`${schedulePath}?memberId=${administratorId}&branchId=${service.id}`, { status: 403 });
+  await apply({ ...adminFields, motivationId: null, expectedMotivationId: administratorMotivation.motivationId }, 200, manager);
 
   await link(administratorId, {});
   const { memberId: secondManager } = await account('manager', [service.id], 'scheme-manager');
@@ -682,9 +751,13 @@ test('company finance is read-only and managers see only their assigned branches
   await manager(path + '?branch=' + main.branch.id);
   await manager(path + '?branch=' + secondBranch.id, { status: 404 });
   await manager(path + '?branch=' + other.branch.id, { status: 404 });
-  for (const detail of ['income', 'expenses', 'refunds', 'payouts', 'accruals', 'order-detail', 'expense-detail']) {
-    await manager(path + '/' + detail, { status: 403 });
+  for (const detail of ['income', 'expenses', 'refunds', 'payouts']) {
+    await manager(path + '/' + detail);
+    await manager(path + '/' + detail + '?branch=' + secondBranch.id, { status: 404 });
   }
+  await manager(path + '/accruals', { status: 400 });
+  await manager(path + '/order-detail?branch=' + secondBranch.id + '&order=order', { status: 404 });
+  await manager(path + '/expense-detail?branch=' + secondBranch.id + '&expense=expense', { status: 404 });
   await manager(path, { method: 'POST', body: {}, status: 405 });
   await owner(path + '?branch=' + other.branch.id, { status: 404 });
   await owner(path, { method: 'POST', body: {}, status: 405 });
@@ -910,6 +983,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
   await offBranch.request(`${leadPath}/settings`, { status: 404 });
   await companyAdministrator.request(`${leadPath}/settings`, { status: 403 });
   await companyAdministrator.request(`${leadPath}/settings/form-key`, { method: 'POST', body: {}, status: 403 });
+  assert.equal((await owner.request(`${leadPath}/settings`)).data.configured, false);
   assert.equal((await companyAdministrator.request(leadPath)).data.leads.length, 0);
   const { data: settings } = await coworker.request(`${leadPath}/settings`, { method: 'PATCH', body: { sourceName: 'Официальный сайт' } });
   assert.deepEqual((await owner.request(`${leadPath}/settings`)).data, settings);
@@ -939,10 +1013,13 @@ test('branch plugin registry and website notices respect the branch and authoriz
     assert.deepEqual(feeds[0], await notices(owner.request));
     const noticeId = feeds[0][0].id;
     const { data: read } = await owner.request(noticesPath(service) + '/' + noticeId, { method: 'PATCH', body: {} });
-    assert.ok(websiteNotices(read)[0].readAt);
-    assert.ok(websiteNotices(await readFeed(streams[0]))[0].readAt);
-    assert.equal((await notices(assigned.request))[0].readAt, null);
-    assert.equal((await notices(coworker.request))[0].readAt, null);
+    const [openedNotice] = websiteNotices(read);
+    assert.ok(openedNotice.readAt);
+    const liveRead = await Promise.all(streams.map((stream) => readFeed(stream)));
+    assert.ok(liveRead.every((feed) => feed.unreadCount === 0));
+    for (const feed of liveRead) assert.deepEqual(websiteNotices(feed), [openedNotice]);
+    assert.deepEqual(await notices(assigned.request), [openedNotice]);
+    assert.deepEqual(await notices(coworker.request), [openedNotice]);
     assert.deepEqual(await notices(offBranch.request, wash), []);
     await offBranch.request(noticesPath(wash) + '/' + noticeId, { method: 'PATCH', body: {}, status: 404 });
   } finally {
@@ -956,6 +1033,102 @@ test('branch plugin registry and website notices respect the branch and authoriz
   assert.equal((await notices(assigned.request)).length, 2);
   assert.equal((await notices(coworker.request)).length, 2);
   await offBranch.request(`${crm(wash)}/website-leads`, { status: 403 });
+
+  await t.test('Dashboard annotations stay in their branch and do not change the source lead', async () => {
+    const boardPath = `${crm(service)}/dashboard`;
+    assert.equal((await assigned.request(boardPath, { status: 403 })).data.code, 'BRANCH_PLUGIN_UNAVAILABLE');
+    assert.equal((await change('dashboard', { enabled: true }, 403)).data.code, 'BRANCH_PLUGIN_PLATFORM_ONLY');
+    assert.equal(item((await activate('dashboard', true)).data, 'dashboard').status, 'ready');
+    assert.deepEqual((await assigned.request(boardPath)).data, { items: [] });
+    await offBranch.request(boardPath, { status: 404 });
+    const sourcePath = `${crm(service)}/website-leads`;
+    const lead = (await assigned.request(sourcePath)).data.leads[0];
+    const patch = (body, status) => assigned.request(boardPath, { method: 'PATCH', body, status });
+    await patch({ source: 'website_leads', itemId: randomUUID(), status: 'new' }, 404);
+    const card = { source: 'website_leads', itemId: lead.id, status: 'in_progress', title: lead.name };
+    const { data: { item: created } } = await patch(card);
+    assert.deepEqual(created, { ...card, detail: lead.message || lead.sourceName, sourceCreatedAt: lead.createdAt, updatedAt: created.updatedAt });
+    assert.deepEqual((await coworker.request(boardPath)).data.items, [created]);
+    assert.deepEqual((await companyAdministrator.request(boardPath)).data.items, [created]);
+    assert.equal((await assigned.request(`${sourcePath}/${lead.id}`)).data.status, 'new');
+    assert.deepEqual((await patch(card)).data.item, created);
+
+    await activate('website_leads', false);
+    assert.deepEqual((await coworker.request(boardPath)).data.items, []);
+    assert.equal((await patch({ ...card, status: 'in_progress' }, 403)).data.code, 'DASHBOARD_SOURCE_DISABLED');
+    await activate('website_leads', true);
+    await activate('dashboard', false);
+    assert.equal((await assigned.request(boardPath, { status: 403 })).data.code, 'BRANCH_PLUGIN_DISABLED');
+    await activate('dashboard', true);
+    assert.deepEqual((await coworker.request(boardPath)).data.items, [created]);
+    const { data: { item: moved } } = await patch({ source: card.source, itemId: card.itemId, status: 'closed' });
+    assert.deepEqual(moved, { ...created, status: 'closed', updatedAt: moved.updatedAt });
+    await admin(`${adminBase}/branches/${wash.id}/plugins/dashboard`, { method: 'PATCH', body: { enabled: true } });
+    assert.deepEqual((await offBranch.request(`${crm(wash)}/dashboard`)).data.items, []);
+    assert.deepEqual((await patch({ source: card.source, itemId: card.itemId, status: null })).data, { item: null });
+    assert.deepEqual((await coworker.request(boardPath)).data, { items: [] });
+  });
+
+  await t.test('Dashboard broadcasts board edits to three authorized sessions and rechecks access', async () => {
+    const boardPath = `${crm(service)}/dashboard`;
+    const streamPath = `${boardPath}/stream`;
+    const isolatedPath = `${crm(wash)}/dashboard/stream`;
+    const lead = (await assigned.request(`${crm(service)}/website-leads`)).data.leads[0];
+    const card = { source: 'website_leads', itemId: lead.id };
+    const patch = async (request, status) => (await request(boardPath, { method: 'PATCH', body: { ...card, status } })).data.item;
+    const stream = (request) => request(streamPath, { stream: true });
+    const readers = [];
+    const readBoard = (reader) => readFeed(reader, 'dashboard');
+    const expectBoards = async (expected, active = readers) => {
+      assert.deepEqual(await Promise.all(active.map(readBoard)), active.map(() => ({ items: expected })));
+    };
+
+    await guest(streamPath, { status: 401 });
+    await offBranch.request(streamPath, { status: 404 });
+    await owner.request(streamPath, { method: 'POST', status: 405 });
+    try {
+      readers.push(...await Promise.all(authorized.map(stream)));
+      await expectBoards([]);
+      const created = await patch(assigned.request, 'new');
+      await expectBoards([created]);
+      const postponed = await patch(coworker.request, 'postponed');
+      assert.equal(postponed.status, 'postponed');
+      await expectBoards([postponed]);
+      const realized = await patch(owner.request, 'realized');
+      assert.equal(realized.status, 'realized');
+      await expectBoards([realized]);
+      assert.deepEqual((await assigned.request(boardPath)).data, { items: [realized] });
+
+      const sibling = await offBranch.request(isolatedPath, { stream: true });
+      try {
+        assert.deepEqual(await readBoard(sibling), { items: [] });
+      } finally {
+        await sibling.cancel();
+      }
+
+      await activate('website_leads', false);
+      await expectBoards([]);
+      await activate('website_leads', true);
+      await expectBoards([realized]);
+
+      setLegacyFixtureRole(coworker, 'staff');
+      try {
+        await coworker.request(streamPath, { status: 403 });
+        await patch(owner.request, null);
+        await expectBoards([], readers.slice(0, 2));
+        assert.equal((await readers[2].read()).done, true);
+      } finally {
+        setLegacyFixtureRole(coworker, 'manager');
+      }
+
+      await activate('dashboard', false);
+      assert.ok((await Promise.all(readers.slice(0, 2).map(reader => reader.read()))).every(({ done }) => done));
+      assert.equal((await owner.request(streamPath, { status: 403 })).data.code, 'BRANCH_PLUGIN_DISABLED');
+      await activate('dashboard', true);
+    } finally {
+      await Promise.all(readers.map(reader => reader.cancel()));
+    }
+  });
 
   await activate('messenger', false);
   assert.equal(item(await readRegistry(owner.request), 'website_leads').status, 'ready');
@@ -1023,6 +1196,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
       assert.equal(afterMark.notices[0].id, lead.id);
       assert.ok(afterMark.notices[0].readAt);
       assert.deepEqual(await readFeed(stream), afterMark);
+      assert.deepEqual((await owner.request(onlyLeads(inbox))).data, afterMark);
       assert.equal((await findAnnouncement(inbox)).readAt, null);
       assert.equal((await findAnnouncement(generalInbox)).readAt, null);
     } finally {
@@ -1093,10 +1267,27 @@ test('branch plugin registry and website notices respect the branch and authoriz
         sourceName === 'Форма другого сайта' && phone === '+79000000011' && message === 'Вопрос с сайта'));
 
       await activate('website_leads', false);
+      for (const [path, request] of [
+        [leadPath + '/settings', {}],
+        [leadPath + '/settings', { method: 'PATCH', body: { sourceName: 'Изменение после отключения' } }],
+        [leadPath + '/settings/form-key', { method: 'POST', body: {} }],
+        [settingsPath, create],
+        [`${settingsPath}/${webhook.id}`, { method: 'PATCH', body: { active: false } }],
+        [`${settingsPath}/${webhook.id}/rotate-key`, { method: 'POST', body: {} }],
+      ]) {
+        const { data: denied } = await coworker.request(path, { ...request, status: 403 });
+        assert.equal(denied.code, 'BRANCH_PLUGIN_DISABLED');
+      }
       const { data: blocked } = await guest(webhook.path, {
         ...input, form: { ...delivery, tranid: 'form-demo-2' }, status: 403,
       });
       assert.equal(blocked.code, 'BRANCH_PLUGIN_DISABLED');
+      assert.deepEqual((await guest(webhook.path, input)).data, { accepted: true });
+      assert.deepEqual((await owner.request(detailsPath)).data.lead, details);
+      await activate('website_leads', true);
+      const { data: retained } = await owner.request(leadPath + '/settings');
+      assert.deepEqual(new Set(retained.webhooks.map(({ id }) => id)), new Set([generic.webhook, ...webhooks].map(({ id }) => id)));
+      assert.deepEqual(retained.webhooks.find(({ id }) => id === webhook.id), webhooks.find(({ id }) => id === webhook.id));
     } finally {
       await activate('website_leads', false);
     }
@@ -1130,11 +1321,29 @@ test('branch plugin registry and website notices respect the branch and authoriz
     const { data: activeShift } = await washAdministrator.request(`${cameraSettings}?view=shift`);
     assert.equal(Object.hasOwn(activeShift, 'config'), false);
     assert.equal(JSON.stringify(activeShift).includes('video.example.invalid'), false);
+    const cameraDescriptor = async () => (await owner.request(`${crm(wash)}/branch-plugins`)).data.plugins.camera_monitoring;
+    const enabledDescriptor = await cameraDescriptor();
+    assert.equal(enabledDescriptor.enabled, true);
+    assert.equal(Object.hasOwn(enabledDescriptor, 'config'), false);
+    assert.equal(JSON.stringify(enabledDescriptor).includes('video.example.invalid'), false);
     await admin(cameras, { method: 'PATCH', body: { enabled: false } });
-    const { data: off } = await owner.request(cameraSettings);
-    assert.deepEqual(off, on);
-    const shift = await owner.request(`${cameraSettings}?view=shift`, { status: 403 });
-    assert.equal(shift.data.code, 'BRANCH_PLUGIN_DISABLED');
+    for (const [path, request] of [
+      [cameraSettings, {}],
+      [cameraSettings, { method: 'PATCH', body: { config: { revision: on.config.revision, sources: [] } } }],
+      [`${cameraSettings}?view=shift`, {}],
+      [`${cameraSettings}/check`, { method: 'POST', body: {} }],
+      [`${cameraSettings}/events`, { method: 'POST', body: {} }],
+    ]) {
+      const { data: denied } = await owner.request(path, { ...request, status: 403 });
+      assert.equal(denied.code, 'BRANCH_PLUGIN_DISABLED');
+    }
+    const disabledDescriptor = await cameraDescriptor();
+    assert.equal(disabledDescriptor.enabled, false);
+    assert.equal(Object.hasOwn(disabledDescriptor, 'config'), false);
+    assert.equal(JSON.stringify(disabledDescriptor).includes('video.example.invalid'), false);
+    await admin(cameras, { method: 'PATCH', body: { enabled: true } });
+    assert.deepEqual((await owner.request(cameraSettings)).data.config, on.config);
+    await admin(cameras, { method: 'PATCH', body: { enabled: false } });
   });
 
   await t.test('service and detailing keep distinct versioned merchant QR codes behind branch permissions', async () => {
@@ -1147,6 +1356,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
     const configPath = (branch) => `${crm(branch)}/branch-plugins/sbp`;
     const qrPath = (branch, version) => `${configPath(branch)}/qr?v=${version}`;
     const switchSbp = (branch, enabled) => admin(`${adminBase}/branches/${branch.id}/plugins/sbp`, { method: 'PATCH', body: { enabled } });
+    const check = (status = 200) => owner.request(`${configPath(service)}/check`, { method: 'POST', body: {}, status });
     const save = (branch, config, status = 200, request = owner.request) => request(configPath(branch), {
       method: 'PATCH', body: { config }, status,
     });
@@ -1156,6 +1366,9 @@ test('branch plugin registry and website notices respect the branch and authoriz
     await switchSbp(detailing, true);
     const initial = (await owner.request(configPath(service))).data.plugins.sbp;
     assert.deepEqual([initial.status, initial.staticQr, initial.staticQrVersion], ['needs_setup', false, 0]);
+    const checked = (await check()).data.plugins.sbp;
+    assert.equal(checked.status, 'needs_setup');
+    assert.ok(checked.lastCheckedAt);
     assert.equal((await assigned.request(configPath(service))).data.canConfigure, true);
     await offBranch.request(configPath(service), { status: 404 });
     await companyAdministrator.request(configPath(service), { status: 403 });
@@ -1202,6 +1415,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
     assert.deepEqual((await assigned.request(qrPath(service, 2))).data, detailingImage.data);
 
     await switchSbp(service, false);
+    assert.equal((await check(403)).data.code, 'BRANCH_PLUGIN_DISABLED');
     await owner.request(qrPath(service, 2), { status: 403 });
     const refusedRemoval = await save(service, { expectedVersion: 2, removeQr: true }, 403);
     assert.equal(refusedRemoval.data.code, 'BRANCH_PLUGIN_DISABLED');
@@ -1264,6 +1478,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
     await admin(adminBase, { method: 'PATCH', body: { inn, shareRequisites: true } });
     const base = crm(service);
     const settings = `${base}/terminal-checkout/settings`;
+    const check = (status = 200) => owner.request(`${base}/branch-plugins/fiscal_receipts/check`, { method: 'POST', body: {}, status });
     const pair = { method: 'PATCH', body: { action: 'pair' } };
     await owner.request(settings, { ...pair, status: 403 });
     await admin(`${adminPlugins}/payment_terminal`, { method: 'PATCH', body: { enabled: true }, status: 404 });
@@ -1290,6 +1505,9 @@ test('branch plugin registry and website notices respect the branch and authoriz
     assert.equal((await manualCard(403)).data.code, 'CARD_TERMINAL_REQUIRED');
 
     await activate('fiscal_receipts', true);
+    const checked = (await check()).data.plugins.fiscal_receipts;
+    assert.equal(checked.status, 'needs_setup');
+    assert.ok(checked.lastCheckedAt);
     assert.equal((await start(input, 409)).data.code, 'TERMINAL_NOT_READY');
     assert.equal((await manualCard(403)).data.code, 'CARD_TERMINAL_REQUIRED');
     await companyAdministrator.request(settings, { ...pair, status: 403 });
@@ -1338,6 +1556,7 @@ test('branch plugin registry and website notices respect the branch and authoriz
     await report({ type: 'bank_unknown' });
     assert.equal((await device(sync)).data.command.dispatch, 'reconcile');
     await activate('fiscal_receipts', false);
+    assert.equal((await check(403)).data.code, 'BRANCH_PLUGIN_DISABLED');
     assert.equal(item(await readRegistry(assigned.request), 'fiscal_receipts').status, 'disabled');
     assert.equal((await start({ ...input, requestId: randomUUID() }, 403)).data.code, 'TERMINAL_PLUGINS_DISABLED');
     const { data: { operation: authorized } } = await report(bank);
@@ -2339,7 +2558,7 @@ test('service photo and reception accounts use branch assignments, role bounds a
   } });
   const approvalOrderPath = branchPath + '/orders/' + approvalOrder.id;
   const { data: { token } } = await owner(approvalOrderPath + '/approval-link', { method: 'POST', status: 201, body: {} });
-  const approvalStream = await receptionist(inboxPath + '/stream', { stream: true });
+  const approvalStream = await owner(inboxPath + '/stream', { stream: true });
   const approvalNotices = ({ notices }) => notices.filter(({ kind }) => kind === 'approval');
   try {
     assert.deepEqual(approvalNotices(await readFeed(approvalStream)), []);
@@ -2375,8 +2594,11 @@ test('service photo and reception accounts use branch assignments, role bounds a
     const afterRead = approvalNotices((await receptionist(inboxPath + '/' + staffNotice.id, mark)).data);
     assert.ok(afterRead[0].readAt);
     assert.equal(afterRead[1].readAt, null);
-    assert.ok(approvalNotices((await receptionist(inboxPath, mark)).data).every(({ readAt }) => readAt));
-    assert.ok(approvalNotices((await owner(inboxPath)).data).every(({ readAt }) => !readAt));
+    assert.deepEqual(approvalNotices(await readFeed(approvalStream)), afterRead);
+    assert.deepEqual(approvalNotices((await owner(inboxPath + '/' + staffNotice.id, mark)).data), afterRead);
+    const afterReadAll = approvalNotices((await receptionist(inboxPath, mark)).data);
+    assert.ok(afterReadAll.every(({ readAt }) => readAt));
+    assert.deepEqual(approvalNotices((await owner(inboxPath)).data), afterReadAll);
     assert.deepEqual(approvalNotices((await camera(inboxPath)).data), []);
     await camera(inboxPath + '/' + staffNotice.id, { ...mark, status: 404 });
     const otherInbox = companyPath + '/b/' + otherBranch.id + '/notifications';
@@ -3086,7 +3308,7 @@ test('wash plate recognition requires an authorized wash workspace and validates
   assert.equal((await owner(`/api/t/${company.slug}/b/${wash.id}/state?enterprise=wash`)).data.orders.length, 0);
 
   await t.test('the wash administrator starts and finishes orders and acts on payments', async () => {
-    const staff = await tenant('staff', [wash.id]);
+    const administrator = await tenant('administrator', [wash.id]);
     const base = `/api/t/${company.slug}/b/${wash.id}`;
     const { data: { boxes: [bay] } } = await admin(platformPath + '/branches/' + wash.id + '/boxes', {
       method: 'PUT', body: { boxes: [{ name: 'Бокс проверки ролей' }] },
@@ -3103,19 +3325,14 @@ test('wash plate recognition requires an authorized wash workspace and validates
         items: [{ serviceId: serviceItem.id, employeeId: employee.id }] },
     });
     const path = base + '/orders/' + order.id;
-    const saveStatus = (request, status, code = 200) =>
-      request(path, { method: 'PATCH', status: code, body: { status, enterprise: 'wash' } });
-    await saveStatus(staff, 'in_progress', 404);
-    await saveStatus(owner, 'in_progress');
-    await saveStatus(staff, 'ready', 404);
-    await saveStatus(owner, 'ready');
+    const saveStatus = (status) => administrator(path, { method: 'PATCH', body: { status, enterprise: 'wash' } });
+    await saveStatus('in_progress');
+    await saveStatus('ready');
     const payment = { method: 'POST', body: { enterprise: 'wash', method: 'cash', amount: 600, requestId: 'wash-test-payment' } };
-    await staff(path + '/payments', { ...payment, status: 404 });
-    const paid = (await owner(path + '/payments', { ...payment, status: 201 })).data;
+    const paid = (await administrator(path + '/payments', { ...payment, status: 201 })).data;
     assert.equal(paid.status, 'delivered');
     assert.equal(paid.deliveredAt, paid.payments[0].createdAt);
-    assert.deepEqual((await owner(path + '/payments', { ...payment, status: 201 })).data, paid);
-    await saveStatus(staff, 'delivered', 404);
+    assert.deepEqual((await administrator(path + '/payments', { ...payment, status: 201 })).data, paid);
   });
 });
 
@@ -3440,8 +3657,8 @@ test('supplier returns record stock and money once and preserve branch permissio
   const input = { receiptId, quantity: 1, note: 'Излишек', operationId: randomUUID() };
   await post(guest, serviceBase + suffix, input, 401);
   await post(staff, serviceBase + suffix, input, 403);
-  await post(administrator, serviceBase + suffix, input, 403);
   await post(manager, detailingBase + suffix, input, 404);
+  await post(administrator, detailingBase + suffix, input, 404);
   await post(owner, `${tenantPath}/b/${wash.id}${suffix}`, input, 404);
   await post(owner, detailingBase + suffix, input, 404);
   await post(foreignOwner, serviceBase + suffix, input, 403);
@@ -3461,7 +3678,7 @@ test('supplier returns record stock and money once and preserve branch permissio
   assert.deepEqual(rolledBack.expenses, before.expenses);
 
   const [created, retry] = await Promise.all([
-    post(manager, serviceBase + suffix, input), post(owner, serviceBase + suffix, input),
+    post(administrator, serviceBase + suffix, input), post(manager, serviceBase + suffix, input),
   ]);
   const [returned] = created.supplierReturns;
   assert.deepEqual([returned.receiptId, returned.quantity, returned.stockCostKopecks, returned.refundKopecks], [receiptId, 1, 12500, 15000]);
@@ -3471,15 +3688,16 @@ test('supplier returns record stock and money once and preserve branch permissio
   assert.deepEqual(retry, created);
   await post(owner, serviceBase + suffix, { ...input, quantity: 0.5 }, 409);
   await post(owner, serviceBase + suffix, { ...input, quantity: 1, operationId: randomUUID() }, 409);
-  for (const actor of [staff, administrator]) {
-    const restricted = await open(actor, serviceBase);
-    assert.deepEqual(restricted.inventory.supplierReturns, []);
-    assert.deepEqual(restricted.expenses, []);
-    assert.equal(JSON.stringify(restricted.inventory).includes('refundKopecks'), false);
-    const receipt = restricted.inventory.movements.find(({ id }) => id === receiptId);
-    assert.ok(receipt && !Object.hasOwn(receipt, 'purchasePriceKopecks'));
-  }
+  const restricted = await open(staff, serviceBase);
+  assert.deepEqual(restricted.inventory.supplierReturns, []);
+  assert.deepEqual(restricted.expenses, []);
+  assert.equal(JSON.stringify(restricted.inventory).includes('refundKopecks'), false);
+  const receipt = restricted.inventory.movements.find(({ id }) => id === receiptId);
+  assert.ok(receipt && !Object.hasOwn(receipt, 'purchasePriceKopecks'));
   const finalExpenses = (await open(owner, serviceBase)).expenses;
+  const operationalView = await open(administrator, serviceBase);
+  assert.deepEqual(operationalView.inventory.supplierReturns, [returned]);
+  assert.deepEqual(operationalView.expenses, finalExpenses);
   assert.deepEqual(finalExpenses.map(({ amountKopecks }) => amountKopecks).sort((a, b) => a - b), [-15000, 10000, 15000]);
   const [negative] = finalExpenses.filter(({ source }) => source === 'inventory_supplier_return');
   assert.deepEqual([negative.id, negative.amount, negative.supplierReturnId, negative.receiptId, negative.stockMovementId],
@@ -3527,6 +3745,7 @@ test('inventory counts preserve historical cost without new expenses and reject 
   const owner = await account('owner');
   const manager = await account('manager');
   const administrator = await account('administrator');
+  const receptionist = await account('receptionist');
   const serviceBase = `${tenantPath}/b/${service.id}`;
   const detailBase = `${tenantPath}/b/${detailing.id}`;
   const route = '/inventory/counts';
@@ -3543,14 +3762,15 @@ test('inventory counts preserve historical cost without new expenses and reject 
   const initial = { warehouseId, operationId: initialId, note: 'Ранее оплачено',
     lines: [{ productId, expectedQuantity: 0, quantity: 2, unitCost: 125.25 }] };
   await submit(guest, serviceBase, initial, 401);
-  await submit(administrator, serviceBase, initial, 403);
+  await submit(receptionist, serviceBase, initial, 403);
   await submit(manager, detailBase, initial, 404);
+  await submit(administrator, detailBase, initial, 404);
   await submit(owner, detailBase, initial, 404);
   await submit(owner, `${tenantPath}/b/${wash.id}`, initial, 404);
   const missingCost = await submit(owner, serviceBase, { ...initial, lines: [{ productId, expectedQuantity: 0, quantity: 2 }] }, 400);
   assert.equal(missingCost.code, 'STOCK_COUNT_COST_REQUIRED');
 
-  const [counted, replay] = await Promise.all([submit(manager, serviceBase, initial), submit(owner, serviceBase, initial)]);
+  const [counted, replay] = await Promise.all([submit(administrator, serviceBase, initial), submit(manager, serviceBase, initial)]);
   assert.deepEqual(replay, counted);
   const ledger = (inventory) => inventory.movements.filter(({ type }) => type === 'inventory_count');
   const balance = (inventory) => inventory.balances.find(({ productId: id }) => id === productId);
@@ -3727,7 +3947,8 @@ test('confirmed order deletion and payment cancellation preserve account permiss
   [['Клиент для проверки', refunded.number, secondPaid.payments[0].createdAt, 100000, 'cash']]);
   assert.equal(JSON.stringify(income).includes('А331АА777'), false);
   await publicApi(incomeHistory + range, { status: 401 });
-  await manager(incomeHistory + range, { status: 403 });
+  assert.deepEqual((await manager(incomeHistory + range)).data, income);
+  await reception(incomeHistory + range, { status: 403 });
   const { data: refundDetails, headers: refundHeaders } = await owner(refundHistory + range);
   assert.equal(refundHeaders.get('cache-control'), 'no-store');
   assert.deepEqual(refundDetails.totals, { count: 1, amountKopecks: branchFinance.totals.refundsKopecks });
@@ -3746,9 +3967,9 @@ test('confirmed order deletion and payment cancellation preserve account permiss
     [['Диагностика', 1, 100000]]);
   assert.equal(JSON.stringify(orderDetail).includes('А331АА777'), false);
   await publicApi(orderDetailPath, { status: 401 });
-  await manager(orderDetailPath, { status: 403 });
+  assert.deepEqual((await manager(orderDetailPath)).data, orderDetail);
   await publicApi(refundHistory + range, { status: 401 });
-  await manager(refundHistory + range, { status: 403 });
+  assert.deepEqual((await manager(refundHistory + range)).data, refundDetails);
   await reception(refundHistory + range, { status: 403 });
 
   const warehouseId = afterDelete.inventory.defaultWarehouseId;
@@ -3797,10 +4018,11 @@ test('confirmed order deletion and payment cancellation preserve account permiss
   assert.deepEqual(otherExpenses.rows.map(({ expenseId, category, purchase }) => [expenseId, category, purchase]),
     [[branchExpense.id, 'other', null]]);
   await owner(expenseHistory + expenseRange + '&category=salary', { status: 400 });
-  await manager(expensePath(purchaseRow.expenseId), { status: 403 });
+  assert.deepEqual((await manager(expensePath(purchaseRow.expenseId))).data, expenseDetail);
   await owner(expensePath(randomUUID()), { status: 404 });
   await publicApi(expenseHistory + expenseRange, { status: 401 });
-  await manager(expenseHistory + expenseRange, { status: 403 });
+  assert.deepEqual((await manager(expenseHistory + expenseRange)).data, expenses);
+  await reception(expenseHistory + expenseRange, { status: 403 });
   await owner(expenseHistory, { method: 'POST', body: {}, status: 405 });
   const item = { name: product.name, kind: 'part', price: 1000, quantity: 1, stockWarehouseId: warehouseId, stockProductId: product.id };
   const reserved = await createOrder('А332АА777', [item]);
@@ -3937,7 +4159,7 @@ test('company owner alone records manager schedules and confirmed payroll in Tea
   })).data;
   const version = (shift) => ({ shiftId: shift.id, expectedStartsAt: shift.startsAt, expectedEndsAt: shift.endsAt });
   await guest(url(serviceForm), { status: 401 });
-  await manager(url(serviceForm), { status: 403 });
+  await manager(url(serviceForm), { status: 404 });
   await admin(url(serviceForm), { status: 403 });
   await owner(url({ ...serviceForm, memberId: adminId }), { status: 404 });
   await submit({ ...washForm, employeeId: serviceCard.id }, { action: 'confirm', ...version(oldShift) }, 404);
@@ -4027,7 +4249,7 @@ test('company owner alone records manager schedules and confirmed payroll in Tea
   await submit(serviceForm, confirm, 409);
 });
 
-test('branch motivation grants administrators only subordinate cards across all branch types', { timeout: 20_000 }, async (t) => {
+test('branch motivation grants managers their subordinates and keeps administrators read-only across all branch types', { timeout: 20_000 }, async (t) => {
   const as = await startServer(t);
   const guest = as();
   const platform = as((await guest('/api/platform/login', { method: 'POST', body: { email, password } })).cookie);
@@ -4073,7 +4295,6 @@ test('branch motivation grants administrators only subordinate cards across all 
     const protectedScheme = await createScheme('Защищённая схема');
     const ordinaryScheme = await createScheme('Схема мастеров');
     const administrativeScheme = await createScheme('Схема администраторов');
-    const unassignedScheme = await createScheme('Свободная схема');
     const linkedManager = await createCard('Управляющий со старой должностью', 'Мастер', protectedScheme.id);
     const self = await createCard('Своя карточка администратора', 'Мастер', administrativeScheme.id);
     const titledAdmin = await createCard('Другой администратор', 'Администратор', administrativeScheme.id);
@@ -4083,14 +4304,13 @@ test('branch motivation grants administrators only subordinate cards across all 
     managers[target.id] = linkedManager.id;
 
     await guest(path, { status: 401 });
-    assert.deepEqual((await admin(path)).data, { canWrite: false, needsOwnCard: true, employees: [], schemes: [] });
-    const unlinked = await admin(path, { method: 'PATCH', status: 403, body: {
+    await admin(path, { status: 403 });
+    await admin(path, { method: 'PATCH', status: 403, body: {
       employeeId: ordinary.id, motivationId: null, expectedMotivationId: ordinaryScheme.id,
     } });
-    assert.equal(unlinked.data.code, 'STAFF_MOTIVATION_OWN_CARD_REQUIRED');
     await assignCard(memberId, { [target.id]: self.id });
     fixtures.push({ prefix, path, enterprise, admin, linkedManager, self, titledAdmin, ordinary, another, ordinaryShared, protectedScheme,
-      ordinaryScheme, administrativeScheme, unassignedScheme });
+      ordinaryScheme, administrativeScheme });
   }
   await assignCard(managerId, managers);
   await receptionist(fixtures[0].path, { status: 403 });
@@ -4098,38 +4318,21 @@ test('branch motivation grants administrators only subordinate cards across all 
 
   for (const fixture of fixtures) {
     const { prefix, path, enterprise, admin, linkedManager, self, titledAdmin, ordinary, another, ordinaryShared, protectedScheme,
-      ordinaryScheme, administrativeScheme, unassignedScheme } = fixture;
-    const { data: initial } = await admin(path);
+      ordinaryScheme, administrativeScheme } = fixture;
+    await admin(path, { status: 403 });
+    const { data: initial } = await manager(path);
     assert.equal(initial.canWrite, true);
     assert.equal(initial.needsOwnCard, false);
-    assert.deepEqual(initial.employees.map(({ id }) => id).sort(), [ordinaryShared.id, ordinary.id, another.id].sort());
+    assert.deepEqual(initial.employees.map(({ id }) => id).sort(), [self.id, titledAdmin.id, ordinaryShared.id, ordinary.id, another.id].sort());
     const sharedWithAdministrator = initial.schemes.find(({ id }) => id === administrativeScheme.id);
     assert.deepEqual(initial.schemes.map(({ id }) => id).sort(), [ordinaryScheme.id, administrativeScheme.id].sort());
     assert.equal(sharedWithAdministrator.assignmentCount, 2);
     assert.equal(sharedWithAdministrator.rules[0].amount, rule.amount);
-    for (const employee of [self, titledAdmin, linkedManager]) {
-      assert.equal(JSON.stringify(initial).includes(employee.id), false);
-      assert.equal(JSON.stringify(initial).includes(employee.name), false);
-    }
+    assert.equal(JSON.stringify(initial).includes(linkedManager.id), false);
+    assert.equal(JSON.stringify(initial).includes(linkedManager.name), false);
     assert.deepEqual(Object.keys(initial.employees[0]).sort(), ['id', 'motivationId', 'name', 'position']);
     assert.equal(initial.employees.find(({ id }) => id === ordinaryShared.id).motivationId, administrativeScheme.id);
-    const { data: managerView } = await manager(path);
-    assert.ok(managerView.employees.some(({ id }) => id === self.id));
-    assert.ok(managerView.employees.some(({ id }) => id === titledAdmin.id));
-    assert.equal(managerView.employees.some(({ id }) => id === linkedManager.id), false);
 
-    for (const employee of [self, titledAdmin, linkedManager]) {
-      const { data } = await admin(path, { method: 'PATCH', status: 403, body: {
-        employeeId: employee.id, expectedMotivationId: employee.motivationId, motivationId: null,
-      } });
-      assert.equal(data.code, 'STAFF_MOTIVATION_FORBIDDEN');
-    }
-    for (const hidden of [protectedScheme, unassignedScheme]) {
-      const { data } = await admin(path, { method: 'PATCH', status: 403, body: {
-        employeeId: ordinary.id, expectedMotivationId: ordinaryScheme.id, motivationId: hidden.id,
-      } });
-      assert.equal(data.code, 'STAFF_MOTIVATION_SCHEME_FORBIDDEN');
-    }
     await admin(prefix + '/catalog/employees/' + ordinary.id, { method: 'PATCH', status: 403, body: { motivationId: null } });
     await admin(prefix + '/employee-shifts', { method: 'POST', status: 403, body: { employeeId: ordinary.id } });
     await admin(prefix + '/employee-payouts', { method: 'POST', status: 403, body: { employeeId: ordinary.id } });
@@ -4137,7 +4340,7 @@ test('branch motivation grants administrators only subordinate cards across all 
       employeeId: linkedManager.id, expectedMotivationId: protectedScheme.id, motivationId: null,
     } });
 
-    const { data: copied } = await admin(path, { method: 'POST', status: 201, body: {
+    const { data: copied } = await manager(path, { method: 'POST', status: 201, body: {
       employeeId: ordinary.id, expectedMotivationId: ordinaryScheme.id, schemeId: ordinaryScheme.id,
       expectedSchemeRevision: initial.schemes.find(({ id }) => id === ordinaryScheme.id).revision,
       name: 'Личная схема мастера', rules: [{ ...ordinaryScheme.rules[0], amount: 950 }],
@@ -4150,29 +4353,30 @@ test('branch motivation grants administrators only subordinate cards across all 
       enterprise, employeeId: self.id, ruleId: administrativeScheme.rules[0].id, quantity: 1, rate: rule.amount, requestId: randomUUID(),
     } });
     const edit = { employeeId: ordinaryShared.id, expectedMotivationId: administrativeScheme.id, schemeId: administrativeScheme.id,
-      expectedSchemeRevision: sharedWithAdministrator.revision, name: 'Личная схема от администратора',
+      expectedSchemeRevision: sharedWithAdministrator.revision, name: 'Личная схема от управляющего',
       rules: [{ ...administrativeScheme.rules[0], amount: 1350 }] };
-    await admin(path, { method: 'POST', status: 409, body: { ...edit, expectedSchemeRevision: '0'.repeat(64) } });
-    const { data: assigned } = await admin(path, { method: 'POST', status: 201, body: edit });
+    await admin(path, { method: 'POST', status: 403, body: edit });
+    await manager(path, { method: 'POST', status: 409, body: { ...edit, expectedSchemeRevision: '0'.repeat(64) } });
+    const { data: assigned } = await manager(path, { method: 'POST', status: 201, body: edit });
     assert.equal(assigned.copied, true);
     const copiedId = assigned.employees.find(({ id }) => id === ordinaryShared.id).motivationId;
     assert.notEqual(copiedId, administrativeScheme.id);
     assert.equal(assigned.schemes.find(({ id }) => id === copiedId).rules[0].amount, 1350);
-    assert.equal(assigned.schemes.some(({ id }) => id === administrativeScheme.id), false);
+    assert.equal(assigned.schemes.some(({ id }) => id === administrativeScheme.id), true);
     const { data: afterCopy } = await owner(prefix + '/state');
     for (const employee of [self, titledAdmin]) {
       assert.equal(afterCopy.employees.find(({ id }) => id === employee.id).motivationId, administrativeScheme.id);
     }
     assert.deepEqual(afterCopy.staffGroups.find(({ id }) => id === administrativeScheme.id).rules, administrativeScheme.rules);
     assert.deepEqual(afterCopy.employeeMotivationAccruals.find(({ id }) => id === originalAccrual.id), originalAccrual);
-    await admin(path, { method: 'PATCH', status: 409, body: {
+    await manager(path, { method: 'PATCH', status: 409, body: {
       employeeId: ordinaryShared.id, expectedMotivationId: administrativeScheme.id, motivationId: null,
     } });
     const { data: reassigned } = await manager(path, { method: 'PATCH', body: {
       employeeId: self.id, expectedMotivationId: administrativeScheme.id, motivationId: ordinaryScheme.id,
     } });
     assert.equal(reassigned.employees.find(({ id }) => id === self.id).motivationId, ordinaryScheme.id);
-    const { data: finalOrdinary } = await admin(path);
+    const { data: finalOrdinary } = await manager(path);
     assert.equal(finalOrdinary.schemes.find(({ id }) => id === ordinaryScheme.id).assignmentCount, 2);
     assert.equal((await owner(prefix + '/state')).data.employees.find(({ id }) => id === linkedManager.id).motivationId, protectedScheme.id);
   }

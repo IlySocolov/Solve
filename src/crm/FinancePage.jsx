@@ -107,7 +107,8 @@ function FinancePeriodFilter({ range, onChange, actions }) {
   )
 }
 
-export default function FinancePage({ enterprise, state, onAddExpense, searchTarget, sbpEnabled = true }) {
+export default function FinancePage({ enterprise, state, onAddExpense, searchTarget, sbpEnabled = false, cardEnabled = false,
+  showPayrollDetails = true }) {
   const service = enterprise === 'service'
   const expenseId = searchTarget?.kind === 'expense' ? searchTarget.id : null
   const [range, setRange] = useState(() => {
@@ -130,9 +131,12 @@ export default function FinancePage({ enterprise, state, onAddExpense, searchTar
   const payments = state.orders.flatMap((order) => (order.payments ?? []).filter(({ createdAt }) => includes(createdAt)).map((payment) => ({ ...payment, order })))
   const refunds = service ? state.orders.flatMap((order) => (order.refunds ?? []).filter(({ createdAt }) => includes(createdAt)).map((refund) => ({ ...refund, order }))) : []
   const expenses = state.expenses.filter(({ createdAt }) => includes(createdAt))
-  const salary = service ? [] : payoutAccruals(state.orders, { ...range, monthly: state.employeeMotivationAccruals ?? [] })
+  const salary = service || !showPayrollDetails ? [] : payoutAccruals(state.orders, { ...range, monthly: state.employeeMotivationAccruals ?? [] })
+  const payrollTotal = !service && state.payrollTotalsByDay ? state.payrollTotalsByDay
+    .filter(({ date }) => (!range.from || date >= range.from) && (!range.to || date <= range.to))
+    .reduce((sum, { amount }) => sum + Math.round(amount * 100), 0) / 100 : undefined
   const employeeNames = new Map((state.employees ?? []).map(({ id, name }) => [id, name]))
-  const washSummary = service ? null : washFinanceSummary({ payments, salary, employeeNames, expenses, sbpEnabled })
+  const washSummary = service ? null : washFinanceSummary({ payments, salary, payrollTotal, employeeNames, expenses, sbpEnabled, cardEnabled })
   const soldGoods = service ? [] : washFinanceSoldGoods(state.orders, range)
   const closedInPeriod = state.orders.filter((order) => {
     const closedAt = order.deliveredAt || order.closedAt
@@ -145,8 +149,10 @@ export default function FinancePage({ enterprise, state, onAddExpense, searchTar
   const margin = washSummary?.received > 0
     ? new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 }).format(washSummary.profit / washSummary.received) : '—'
   const paymentLabels = service ? SERVICE_METHOD : METHOD
-  const hasSbpActivity = sbpEnabled || payments.some(({ method }) => method === 'sbp') || refunds.some(({ method }) => method === 'sbp')
-  const methods = service ? Object.entries(paymentLabels).filter(([method]) => method !== 'sbp' || hasSbpActivity)
+  const enabledPaymentChannels = { card: cardEnabled, sbp: sbpEnabled }
+  const recordedPaymentChannels = new Set([...payments, ...refunds].map(({ method }) => method))
+  const methods = service ? Object.entries(paymentLabels).filter(([method]) =>
+    enabledPaymentChannels[method] !== false || recordedPaymentChannels.has(method))
     .map(([method, label]) => [label, payments.filter((payment) => payment.method === method).reduce((sum, { amount }) => sum + amount, 0)])
     : washSummary.channels.map(({ name, amount }) => [name, amount])
   const exportPeriod = [range.from, range.to].filter(Boolean).join('_') || 'all'
@@ -208,7 +214,7 @@ export default function FinancePage({ enterprise, state, onAddExpense, searchTar
         <section className="crm-panel">
           <div className="crm-panel-heading"><h2>Оплаты по способам</h2></div>
           {methods.map(([name, value]) => <div key={name} className="crm-money-row"><span>{name}</span><strong>{money(value)}</strong></div>)}
-          {!service && (
+          {!service && showPayrollDetails && (
             <section aria-labelledby="wash-finance-salaries">
               <h3 className="crm-history-heading" id="wash-finance-salaries">Зарплаты сотрудников</h3>
               {washSummary.salaries.map(({ id, name, amount }) => <div key={id} className="crm-money-row">
@@ -220,7 +226,7 @@ export default function FinancePage({ enterprise, state, onAddExpense, searchTar
         </section>
         <section className="crm-panel">
           <div className="crm-panel-heading"><h2>{service ? 'Расходы' : washFinanceMetricLabels.operatingExpenses}</h2></div>
-          <ExpenseForm onSave={onAddExpense} service={service} />
+          {onAddExpense && <ExpenseForm onSave={onAddExpense} service={service} />}
           {expenses.map((expense) => {
             const found = expense.id === expenseId
             return <div key={expense.id} className={found ? 'crm-money-row crm-expense-search-result' : 'crm-money-row'}
@@ -244,7 +250,7 @@ export default function FinancePage({ enterprise, state, onAddExpense, searchTar
           ))}
           {!soldGoods.length && <p className="crm-empty">За выбранный период продаж со склада нет.</p>}
         </section>}
-        {service && <MarginReport orders={closedInPeriod} />}
+        {service && showPayrollDetails && <MarginReport orders={closedInPeriod} />}
       </div>
       {service && reportOpen && <Suspense fallback={<CrmLoading mode="screen" label="Загрузка отчёта" />}>
         <FinanceReport range={range} payments={payments} refunds={refunds} expenses={expenses} summary={summary}

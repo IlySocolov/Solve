@@ -14,7 +14,7 @@ const crm = 'https://login.solveerp.ru';
 const callbackPath = '/api/integrations/avito/oauth/callback';
 const browserPath = '/api/integrations/avito/oauth/browser';
 
-async function fixture(t, { configured = true, hasPluginGrant } = {}) {
+async function fixture(t, { configured = true, hasPluginGrant, messengerEnabled } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE platform_sessions (token_hash TEXT, user_id TEXT, realm TEXT, expires_at INTEGER)');
   let time = Date.now();
@@ -49,6 +49,7 @@ async function fixture(t, { configured = true, hasPluginGrant } = {}) {
     },
   };
   const workspaces = {
+    pathFor: () => null,
     branches: (tenantId) => branches.filter((branch) => branch.tenantId === tenantId),
     forUser(tenantId, branchId, membership) {
       const branch = this.branches(tenantId).find(({ id }) => id === branchId);
@@ -84,7 +85,10 @@ async function fixture(t, { configured = true, hasPluginGrant } = {}) {
     db, identity, workspaces, billing, provider, crmOrigin: crm, publicOrigin: apex,
     encryptionKey: randomBytes(32), clock: () => time, hasPluginGrant,
   });
-  const platform = createPlatformRouter({ identity, workspaces, billing, avito, requestLimits: { check() {} } });
+  const branchPlugins = messengerEnabled && {
+    list: () => ({ plugins: [{ key: 'messenger', available: true, enabled: messengerEnabled() }] }),
+  };
+  const platform = createPlatformRouter({ identity, workspaces, billing, avito, branchPlugins, requestLimits: { check() {} } });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, apex);
     try {
@@ -146,6 +150,30 @@ async function fixture(t, { configured = true, hasPluginGrant } = {}) {
     exchanges, webhookUrls, removedWebhooks,
     expireState: () => { time += 10 * 60_000; }, endSession: (id) => db.prepare('DELETE FROM platform_sessions WHERE user_id = ?').run(id) };
 }
+
+test('a disabled Messenger blocks Avito settings and new pairings while an authorized pairing can finish', async (t) => {
+  let enabled = true;
+  const f = await fixture(t, { messengerEnabled: () => enabled });
+  const path = suffix => f.path(f.companyA, f.branchA, suffix);
+  const auth = { origin: crm, cookie: 'test=a' };
+  const { browserBinding } = await f.begin();
+  enabled = false;
+  for (const result of await Promise.all([
+    f.http(path(), auth),
+    f.http(path('/events'), auth),
+    f.http(path('/connect'), { ...auth, method: 'POST' }),
+    f.http(path('/accounts/00000000-0000-0000-0000-000000000000'), { ...auth, method: 'DELETE' }),
+  ])) {
+    assert.equal(result.status, 403);
+    assert.equal(result.body.code, 'BRANCH_PLUGIN_DISABLED');
+  }
+  assert.deepEqual(f.exchanges, []);
+  const completed = await f.finish(browserBinding, { code: 'first' });
+  assert.equal(completed.status, 303);
+  assert.deepEqual(f.exchanges, ['first']);
+  enabled = true;
+  assert.deepEqual((await f.http(path(), auth)).body.connection, { profileId: '101' });
+});
 
 test('Avito OAuth requires a live user, authorized branch and initiating browser, returns to current slug, and consumes state once', async (t) => {
   const f = await fixture(t);

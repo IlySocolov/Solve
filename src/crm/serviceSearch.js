@@ -201,7 +201,7 @@ export function buildServiceSearchIndex(state, pages, canOpenPage) {
     {
       id: 'staff', label: 'Сотрудники и посты',
       items: [
-        ...records('settings-employees', 'employee', 'user', state?.employees, (employee) => ({
+        ...records('settings-employees', 'employee', 'user', state?.employees?.filter(({ workforceAccount }) => !workforceAccount), (employee) => ({
           title: employee.name,
           description: employee.position || 'Сотрудник',
           fields: [employee.position],

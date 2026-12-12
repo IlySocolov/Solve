@@ -658,7 +658,12 @@ function sendThroughMax(connection, sync, media) {
     const id = providerId(message?.id);
     const replyChat = message?.chatId ?? reply.chatId;
     if (!id || (replyChat != null && providerId(replyChat) !== chatId)) throw uncertainDelivery();
-    const metadata = file ? { name: file.name, size: file.bytes.length, type: file.type } : maxAttachmentMetadata(message);
+    const confirmedAttachment = maxAttachmentMetadata(message);
+    const photoPreview = confirmedAttachment?.kind === 'photo' ? confirmedAttachment.previewUrl : undefined;
+    const metadata = file ? {
+      name: file.name, size: file.bytes.length, type: file.type,
+      ...(photoPreview && { kind: 'photo', previewUrl: photoPreview }),
+    } : confirmedAttachment;
     return {
       id,
       text: typeof message.text === 'string' ? message.text.slice(0, MAX_OUTGOING_TEXT) : text,

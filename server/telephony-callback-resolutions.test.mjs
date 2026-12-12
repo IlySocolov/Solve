@@ -78,6 +78,7 @@ test('callback resolution is branch shared, durable, idempotent and only changes
     const actor = { editScope: id, account: { id }, canUseTelephony: id !== 'outside', canManageTelephony: id === 'owner' };
     const auth = { tenant: request.headers['x-test-tenant'] !== 'local', requireServiceSession: () => actor,
       branchPlugins: { requireAvailable: () => ({ status: operational ? 'ready' : 'disabled' }),
+        requireEnabled() { if (!operational) throw new RequestError(403, 'Плагин выключен.'); },
         requireNewOperation() { if (!operational) throw new RequestError(403, 'Плагин выключен.'); } } };
     try { await (request.headers['x-test-branch'] === 'b' ? second : first)(request, response, new URL(request.url, 'http://localhost'), auth); }
     catch (error) { sendRequestError(response, error); }

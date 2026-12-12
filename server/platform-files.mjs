@@ -119,8 +119,22 @@ export async function sendWorkspaceExport(response, workspace, branch) {
           DROP TABLE IF EXISTS service_messenger_connections;
           DROP TABLE IF EXISTS service_exolve_connection;
           DROP TABLE IF EXISTS service_telephony_providers;
-          VACUUM;
+          DROP TABLE IF EXISTS branch_dashboard_statuses;
+          DROP TABLE IF EXISTS branch_camera_settings;
+          DROP TABLE IF EXISTS branch_terminal_connection;
+          DROP TABLE IF EXISTS branch_sbp_checkout_settings;
         `);
+        const hasColumn = copy.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?');
+        if (hasColumn.get('wash_checkout_settings', 'qr_image')) {
+          copy.exec('UPDATE wash_checkout_settings SET qr_image = NULL WHERE qr_image IS NOT NULL');
+        }
+        if (hasColumn.get('branch_sbp_settings', 'qr_image')) {
+          copy.exec('UPDATE branch_sbp_settings SET qr_image = NULL WHERE qr_image IS NOT NULL');
+        }
+        if (hasColumn.get('branch_sbp_checkout_operations', 'provider_url')) {
+          copy.exec('UPDATE branch_sbp_checkout_operations SET provider_url = NULL WHERE provider_url IS NOT NULL');
+        }
+        copy.exec('VACUUM');
       } finally {
         copy.close();
       }

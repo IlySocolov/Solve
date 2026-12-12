@@ -176,14 +176,15 @@ export function sendFrontend(request, response, url, directory, production, publ
   const imageSources = ["'self'", 'data:', 'blob:'];
   const mediaSources = ["'self'"];
   const messengerWorkspace = /^\/t\/[a-z\d-]+\/b\/[a-f\d-]+\/?$/.test(pathname);
+  const cachedWorkspaceShell = /^\/assets\/solve-shell-[a-f\d]{16}\.html$/.test(pathname);
   if (exolveBrowserCalls) connectSources.push('wss://webrtc.exolve.ru:8443');
   if (exolveBrowserCalls) mediaSources.push('blob:');
-  if (messengerWorkspace) {
-    imageSources.push('https://i.oneme.ru', 'https://pimg.mycdn.me', 'https://img.k.avito.ru');
+  if (messengerWorkspace || cachedWorkspaceShell) {
+    imageSources.push('https://i.oneme.ru', 'https://pimg.mycdn.me', 'https://img.k.avito.ru', 'https://*.img.avito.st');
     mediaSources.push('https://*.okcdn.ru');
-    if (publicOrigin?.origin === 'https://login.solveerp.ru') {
-      connectSources.push('https://solveerp.ru/api/integrations/avito/oauth/browser');
-    }
+  }
+  if (messengerWorkspace && publicOrigin?.origin === 'https://login.solveerp.ru') {
+    connectSources.push('https://solveerp.ru/api/integrations/avito/oauth/browser');
   }
   response.writeHead(200, {
     'Content-Type': contentType,

@@ -5,6 +5,7 @@ export const BRANCH_PLUGINS = Object.freeze([
   Object.freeze({ key: 'telephony', label: 'Телефония' }),
   Object.freeze({ key: 'messenger', label: 'Мессенджеры' }),
   Object.freeze({ key: 'website_leads', label: 'Заявки с сайта' }),
+  Object.freeze({ key: 'dashboard', label: 'Dashboard Marketing' }),
 ]);
 
 const keys = new Set(BRANCH_PLUGINS.map(({ key }) => key));

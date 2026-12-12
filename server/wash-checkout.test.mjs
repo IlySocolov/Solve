@@ -194,6 +194,7 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
   const staffCookie = await invite('staff', [branch.id]);
   const payerCookie = await invite('manager', [branch.id, neighbor.id, service.id], 'split-payer');
   const splitManagerCookie = await invite('manager', [branch.id], 'split-manager');
+  const administratorCookie = await invite('administrator', [branch.id], 'retail-administrator');
   const manager = server.as(managerCookie);
   const staff = server.as(staffCookie);
   const scope = (item) => `/api/t/${company.slug}/b/${item.id}`;
@@ -208,8 +209,7 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
   })).data.washCheckoutSettings;
 
   await t.test('retail checkout reserves and issues stock once without a vehicle or customer', async () => {
-    const operator = server.as(await invite('manager', [branch.id], 'retail-operator'));
-    const viewer = server.as(await invite('administrator', [branch.id], 'retail-administrator'));
+    const operator = server.as(administratorCookie);
     const create = (path, fields, status = 201) => write(operator, path, fields, status, 'POST').then(({ data }) => data);
     const name = 'Полироль для розничной продажи';
     const { defaultWarehouseId, products } = await create('/inventory/products', {
@@ -228,7 +228,6 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
     const clients = (await state()).clients;
     const fields = { washRetailSale: true, requestId: randomUUID(), items: [stock] };
     await create('/orders', { items: [stock] }, 400);
-    await write(viewer, '/orders', fields, 403, 'POST');
     await create('/orders', { ...fields, items: [{ ...stock, price: 0 }] }, 400);
     await create('/orders', { ...fields, items: [stock, stock] }, 400);
     await create('/orders', { ...fields, bayId: checkoutBay.id }, 400);
@@ -253,7 +252,6 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
     const cancelFields = { ...fields, requestId: randomUUID(), items: [{ ...stock, quantity: 1 }] };
     const pending = await create('/orders', cancelFields);
     assert.deepEqual(await available(), [3, 3, 0]);
-    await write(viewer, '/orders/' + pending.id, { status: 'cancelled' }, 403);
     const cancelled = (await write(operator, '/orders/' + pending.id, { status: 'cancelled' })).data;
     assert.equal(cancelled.status, 'cancelled');
     assert.deepEqual(await create('/orders', cancelFields), cancelled);
@@ -593,6 +591,10 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
 
   await t.test('wash employee records are scoped and wages use the assigned prices before a discount', async () => {
     const create = (path, body) => write(owner, path, body, 201, 'POST').then(({ data }) => data);
+    const administrator = server.as(administratorCookie);
+    const readAdministratorState = async () => (await administrator(base + statePath)).data;
+    const aggregateAmount = (snapshot) => snapshot.payrollTotalsByDay.reduce((total, { amount }) => total + amount, 0);
+    const previousPayrollTotal = aggregateAmount(await readAdministratorState());
     const motivation = await create('/staff-groups', {
       kind: 'motivation', name: 'Процент за работу',
       rules: [
@@ -665,6 +667,14 @@ test('wash checkout preserves scoped settings, price and discount snapshots, and
     assert.deepEqual(amounts(paid, 'delivered'), { [first.id]: 12, [second.id]: 12 });
     assert.deepEqual(await pay(1070, 'staff-remaining'), paid);
     assert.deepEqual((await state()).orders.find(({ id }) => id === paid.id).motivationAccruals, paid.motivationAccruals);
+    const coordinatorState = await readAdministratorState();
+    assert.equal(aggregateAmount(coordinatorState) - previousPayrollTotal, 219);
+    assert.ok(coordinatorState.payrollTotalsByDay.every((row) => Object.keys(row).sort().join(',') === 'amount,date'));
+    assert.deepEqual(coordinatorState.employeePayouts, []);
+    assert.equal(coordinatorState.employees.find(({ id }) => id === first.id).motivationId, undefined);
+    const coordinatorOrder = coordinatorState.orders.find(({ id }) => id === paid.id);
+    assert.deepEqual(coordinatorOrder.payments, paid.payments);
+    assert.equal(coordinatorOrder.motivationAccruals, undefined);
     await owner(base + downloadPath, 200, 'DELETE');
     assert.deepEqual((await owner(base + documents)).data, []);
   });

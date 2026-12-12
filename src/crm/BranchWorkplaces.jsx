@@ -86,7 +86,7 @@ function MoveButton({ up, disabled, item, onClick }) {
     title={label} aria-label={label} data-up={up || undefined} onClick={onClick}><Icon name="chevDown" size={17} /></button>
 }
 
-function WorkplacesEditor({ endpoint, onSaved, compact, showHeading, onSessionLost, searchTarget }) {
+function WorkplacesEditor({ endpoint, onSaved, compact, showHeading, onSessionLost, searchTarget, readOnly }) {
   const confirm = useConfirmAction()
   const [snapshot, setSnapshot] = useState(null)
   const [draft, setDraft] = useState([])
@@ -104,7 +104,7 @@ function WorkplacesEditor({ endpoint, onSaved, compact, showHeading, onSessionLo
   const canRemove = ['service', 'detailing'].includes(snapshot?.enterprise)
   const removedIds = draft.filter(({ removed }) => removed).map(({ id }) => id)
   const dirty = Boolean(snapshot && !rowsEqual(draft, snapshot.workplaces))
-  const writable = snapshot?.canWrite === true
+  const writable = !readOnly && snapshot?.canWrite === true
   const busy = Boolean(work)
   const blockedPost = problem?.bayId && snapshot?.workplaces.find(({ id }) => id === problem.bayId)
 
@@ -322,9 +322,9 @@ function WorkplacesEditor({ endpoint, onSaved, compact, showHeading, onSessionLo
   </form>
 }
 
-export default function BranchWorkplaces({ endpoint, onSaved, compact = false, showHeading = true, onSessionLost, searchTarget }) {
+export default function BranchWorkplaces({ endpoint, onSaved, compact = false, showHeading = true, onSessionLost, searchTarget, readOnly = false }) {
   return <ConfirmActionProvider key={endpoint}>
-    <WorkplacesEditor endpoint={endpoint} onSaved={onSaved} compact={compact} showHeading={showHeading}
+    <WorkplacesEditor endpoint={endpoint} onSaved={onSaved} compact={compact} showHeading={showHeading} readOnly={readOnly}
       onSessionLost={onSessionLost} searchTarget={searchTarget} />
   </ConfirmActionProvider>
 }

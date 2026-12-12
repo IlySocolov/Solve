@@ -44,8 +44,11 @@ for (const branchEnterprise of ['service', 'detailing', 'wash']) {
     assert.equal(administrator.position, 'Администратор');
     const invalid = await request(basePath, 'POST', 400, { name: 'Иван', position: 'Контролёр' });
     assert.equal(invalid.code, 'INVALID_EMPLOYEE_POSITION');
+    const washExecutor = await request(basePath, 'POST', enterprise === 'wash' ? 201 : 400, { name: 'Иван', position: 'Мойщик' });
+    if (enterprise === 'wash') assert.equal(washExecutor.position, 'Мойщик');
+    else assert.equal(washExecutor.code, 'INVALID_EMPLOYEE_POSITION');
 
-    const legacy = enterprise === 'wash' ? 'Мойщик' : 'Механик';
+    const legacy = enterprise === 'wash' ? 'Автомойщик' : 'Механик';
     const storedPosition = legacy + ' ';
     workspace.db.prepare(`
       UPDATE catalog SET document = json_set(document, '$.position', ?)

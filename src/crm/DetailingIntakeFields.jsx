@@ -106,7 +106,7 @@ function groupsWithServices(groups, services) {
   return groups.filter(({ id }) => used.has(id))
 }
 
-export function DetailingWork({ state, form, order, compact, onChange, onIssueMaterial, dirty, busy, offline, readOnly, canViewFinancials }) {
+export function DetailingWork({ state, form, order, compact, onChange, onIssueMaterial, canUseStock = true, dirty, busy, offline, readOnly, canViewFinancials }) {
   const [picker, setPicker] = useState(null)
   const [query, setQuery] = useState('')
   const [approvalPhotos, setApprovalPhotos] = useState(null)
@@ -214,7 +214,7 @@ export function DetailingWork({ state, form, order, compact, onChange, onIssueMa
     return <div className="detail-line-details detail-line-stock">
       {reserved > 0 && <span>В резерве {quantityFormat.format(reserved)} {saved.stockUnit}</span>}
       {issued > 0 && <span>Выдано {quantityFormat.format(issued)} {saved.stockUnit}</span>}
-      {!readOnly && orderInWork && billable && reserved > 0 && <button type="button" className="btn ghost"
+      {!readOnly && onIssueMaterial && orderInWork && billable && reserved > 0 && <button type="button" className="btn ghost"
         disabled={dirty || busy} onClick={() => onIssueMaterial(item.id)}>Выдать со склада</button>}
     </div>
   }
@@ -235,8 +235,8 @@ export function DetailingWork({ state, form, order, compact, onChange, onIssueMa
       {!readOnly && <div className="detail-work-tools">
         <button type="button" className="btn solid detail-picker-trigger" aria-haspopup="dialog"
           onClick={(event) => open(event, 'services')}>Услуги</button>
-        <button type="button" className="btn solid detail-picker-trigger" aria-haspopup="dialog"
-          onClick={(event) => open(event, 'stock')}>Материалы</button>
+        {canUseStock && <button type="button" className="btn solid detail-picker-trigger" aria-haspopup="dialog"
+          onClick={(event) => open(event, 'stock')}>Материалы</button>}
         <button type="button" className="btn solid detail-picker-trigger detail-extra-work-trigger" aria-haspopup="dialog"
           aria-label="Дополнительная работа" title="Дополнительная работа" onClick={(event) => open(event, 'extra')}>
           <Icon name="plus" size={18} />
@@ -290,7 +290,7 @@ export function DetailingTeam({ state, form, order, onChange, readOnly, canViewF
       {team.map(({ employeeId, percent, payMode, rateOverrides }) => <li key={employeeId}>
         <span className="detail-team-icon"><Icon name="user" size={19} /></span>
         <strong>{staff.get(employeeId)?.name ?? 'Сотрудник'}</strong>
-        {payMode === 'motivation' ? <div className="detail-team-pay">
+        {canViewFinancials && (payMode === 'motivation' ? <div className="detail-team-pay">
           <MotivationDetails employee={staff.get(employeeId)} groups={state.staffGroups} snapshots={order?.motivationSnapshots}
             values={rateOverrides} team={order?.detailPayBasis === 'team_services' || !order?.motivationSnapshots?.length}
             readOnly={readOnly || !canViewFinancials}
@@ -299,7 +299,7 @@ export function DetailingTeam({ state, form, order, onChange, readOnly, canViewF
           <input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={percent}
             aria-label={`Доля с работ, % — ${staff.get(employeeId)?.name ?? 'Сотрудник'}`} readOnly={readOnly || !canViewFinancials}
             onChange={(event) => onChange('detailPerformers', team.map((person) =>
-              person.employeeId === employeeId ? { ...person, percent: event.target.value } : person))} /></label>}
+              person.employeeId === employeeId ? { ...person, percent: event.target.value } : person))} /></label>)}
         {!readOnly && (canViewFinancials || !Number(percent)) && <button type="button" className="icon-btn sm" aria-label={`Убрать ${staff.get(employeeId)?.name ?? 'сотрудника'}`}
           onClick={() => onChange('detailPerformers', team.filter((person) => person.employeeId !== employeeId))}>
           <Icon name="trash" size={17} /></button>}

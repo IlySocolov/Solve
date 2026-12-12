@@ -183,6 +183,19 @@ for (const enterprise of ['service', 'wash']) {
     assert.equal(loadOrder().paid, 400);
 
     enabled = false;
+    const disabledSettings = [await call('/branch-plugins')];
+    if (enterprise === 'service') disabledSettings.push(await call('/branch-plugins/sbp'));
+    else await call('/branch-plugins/sbp', { status: 404 });
+    for (const { plugins } of disabledSettings) {
+      const { dynamicCheckout, status } = plugins.sbp;
+      assert.equal(status, 'disabled');
+      assert.equal(dynamicCheckout.configured, true);
+      assert.equal(dynamicCheckout.provider, 'tbank');
+      for (const field of ['terminalKey', 'shopId', 'username', 'sellerInn', 'password', 'secretKey']) {
+        assert.equal(Object.hasOwn(dynamicCheckout, field), false);
+      }
+    }
+    assert.equal((await call(checkout)).operation.url, link);
     t.mock.timers.tick(8_000);
     await workspace.reconcileSbp();
     await workspace.reconcileSbp();

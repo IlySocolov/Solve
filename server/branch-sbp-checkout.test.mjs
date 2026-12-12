@@ -38,7 +38,8 @@ function fixture(t) {
       if (controls.rejectLedger) throw new Error('test ledger rejects payment');
       assert.deepEqual(operation.actor, actor);
       assert.equal(operation.orderId, 'order-1');
-      assert.ok(initiated.has(operation.id));
+      if (operation.provider === 'tbank') assert.ok(initiated.has(operation.id));
+      else assert.ok(operation.bankPaymentId);
       db.prepare('INSERT INTO ledger VALUES (?, ?)').run(operation.id, operation.amountKopecks);
       return operation.id;
     },
@@ -212,6 +213,7 @@ test('preserve the encrypted T-Bank settings and pending checkout from the old s
   db.exec(`
     ALTER TABLE branch_sbp_checkout_settings DROP COLUMN provider;
     ALTER TABLE branch_sbp_checkout_settings DROP COLUMN merchant_id;
+    ALTER TABLE branch_sbp_checkout_settings DROP COLUMN provider_extension;
     ALTER TABLE branch_sbp_checkout_operations DROP COLUMN provider;
   `);
   const migrated = build();
@@ -222,6 +224,186 @@ test('preserve the encrypted T-Bank settings and pending checkout from the old s
   controls.now += 8_000;
   controls.bankStatus = 'CONFIRMED';
   await migrated.tick();
+  assert.equal(paid(), 1);
+});
+
+test('new providers keep secrets private and leave a versioned connection readable after rollback', async (t) => {
+  const { db, checkout, build } = fixture(t);
+  await connect(checkout);
+  const oldSettings = db.prepare('SELECT terminal_key, seller_inn, password, checked_at FROM branch_sbp_checkout_settings').get();
+  const tochka = { provider: 'tochka', merchantId: 'MF0000000001', account: '40702810000000000001', bic: '044525104',
+    accessToken: 'eyJhbGciOiJSUzI1NiJ9.' + 'a'.repeat(2500) + '.fixture', sellerInn: terminal.sellerInn };
+  assert.throws(() => checkout.saveSettings({ ...tochka, bic: '1' }), { code: 'SBP_BANK_SETTINGS_INVALID' });
+  assert.throws(() => checkout.saveSettings({ ...tochka, unexpected: 'field' }), { code: 'SBP_BANK_SETTINGS_INVALID' });
+  assert.equal(checkout.saveSettings(tochka).account, tochka.account);
+  const row = db.prepare('SELECT provider, merchant_id, password FROM branch_sbp_checkout_settings').get();
+  assert.equal(row.provider, 'tbank');
+  assert.equal(row.merchant_id, null);
+  assert.equal(Buffer.from(row.password).includes(Buffer.from(tochka.accessToken)), false);
+  const privateView = build().settings({ includeDetails: true });
+  assert.equal(privateView.provider, 'tochka');
+  assert.equal(privateView.account, tochka.account);
+  assert.equal(privateView.bic, tochka.bic);
+  assert.equal(privateView.accessToken, undefined);
+  assert.equal(build().settings().account, undefined);
+
+  db.prepare(`UPDATE branch_sbp_checkout_settings SET version = version + 1, provider = 'tbank',
+    terminal_key = ?, merchant_id = NULL, seller_inn = ?, password = ?, checked_at = ? WHERE singleton = 1`)
+    .run(oldSettings.terminal_key, oldSettings.seller_inn, oldSettings.password, oldSettings.checked_at);
+  assert.equal(build().settings().provider, 'tbank');
+  assert.equal(build().settings().ready, true);
+
+  const vtb = { provider: 'vtb', clientId: 'test-resource@ext.vtb.ru', clientSecret: 'fixture-secret',
+    sellerInn: terminal.sellerInn };
+  assert.equal(checkout.saveSettings(vtb).merchantId, null);
+  assert.equal(checkout.saveSettings({ ...vtb, merchantId: 'resource-123' }).merchantId, 'resource-123');
+  assert.equal(checkout.settings({ includeDetails: true }).clientSecret, undefined);
+});
+
+for (const loseResponse of [false, true]) {
+  test(`Sber records a verified payment exactly once ${loseResponse ? 'after losing the QR response' : 'from a displayed QR'}`, async (t) => {
+    const { checkout, input, controls, paid, db, build } = fixture(t);
+    const connection = { provider: 'sber', username: 'test-sbp-merchant', password: 'provider-password', sellerInn: terminal.sellerInn };
+    const bankId = 'c56a4180-65aa-42ec-a945-5fd21dec0538';
+    const qrcId = 'AD10001RQ10OT70E8LEOT61G16J41I09';
+    const url = `https://qr.nspk.ru/${qrcId}?type=02&bank=100000000111&sum=60000&cur=RUB&crc=62E3`;
+    const methods = [];
+    let orderNumber;
+    let settled = false;
+    controls.otherProvider = (address, options) => {
+      assert.equal(new URL(address).origin, 'https://ecommerce.sberbank.ru');
+      const method = new URL(address).pathname.split('/').at(-1);
+      methods.push(method);
+      const body = JSON.parse(options.body);
+      assert.equal(body.userName, connection.username);
+      assert.equal(body.password, connection.password);
+      if (method === 'register.do') {
+        orderNumber = body.orderNumber;
+        assert.equal(body.amount, 60_000);
+        assert.deepEqual(body.jsonParams, { qrType: 'DYNAMIC_QR_SBP', 'sbp.scenario': 'C2B' });
+        if (loseResponse) throw new Error('registration response lost');
+        return Response.json({ errorCode: '0', orderId: bankId, externalParams: { qrcId, sbpPayload: url } });
+      }
+      assert.equal(method, 'getOrderStatusExtended.do');
+      if (!orderNumber) return Response.json({ errorCode: '5', errorMessage: 'Заказ не найден' });
+      assert.ok(body.orderNumber === orderNumber || body.orderId === bankId);
+      return Response.json({
+        errorCode: '0', orderNumber, amount: 60_000, currency: '643', orderStatus: settled ? 2 : 0, actionCode: 0,
+        attributes: [{ name: 'mdOrder', value: bankId }, { name: 'qrcId', value: qrcId }],
+        merchantOrderParams: [{ name: 'qrType', value: 'DYNAMIC_QR_SBP' }, { name: 'sbp.scenario', value: 'C2B' }],
+        transactionAttributes: [{ name: 'extTransactionId', value: 'B4295080208872010000120011360501' }],
+        paymentAmountInfo: { paymentState: 'DEPOSITED', depositedAmount: 60_000, refundedAmount: 0 },
+      });
+    };
+    assert.equal(checkout.saveSettings(connection).ready, false);
+    assert.equal((await checkout.checkConnection()).ready, true);
+    const { operation } = await checkout.start(input);
+    assert.equal(operation.provider, 'sber');
+    assert.equal(operation.url, loseResponse ? null : url);
+    assert.equal(db.prepare('SELECT provider_url AS url FROM branch_sbp_checkout_operations').get().url,
+      loseResponse ? null : url);
+    assert.throws(() => checkout.saveSettings({ disconnect: true }), { code: 'SBP_OPERATION_PENDING' });
+    controls.now += 8_000;
+    const worker = build();
+    settled = true;
+    await Promise.all([worker.tick(), checkout.tick()]);
+    assert.equal(checkout.view(input.orderId).operation.status, 'paid');
+    assert.equal(paid(), 1);
+    assert.equal(methods.filter((method) => method === 'register.do').length, 1);
+  });
+}
+
+test('Tochka returns a fixed-amount link and books the exact accepted QR payment', async (t) => {
+  const { checkout, input, controls, paid } = fixture(t);
+  const connection = { provider: 'tochka', merchantId: 'MF0000000001', account: '40702810000000000001',
+    bic: '044525104', accessToken: 'eyJhbGciOiJSUzI1NiJ9.abc123.fixture', sellerInn: terminal.sellerInn };
+  const legalId = 'LE0000000001';
+  const qrcId = 'AD10001RQ10OT70E8LEOT61G16J41I09';
+  const accountId = `${connection.account}/${connection.bic}`;
+  const payload = `https://qr.nspk.ru/${qrcId}?type=02&sum=60000&cur=RUB`;
+  let paymentPurpose;
+  let registrations = 0;
+  controls.otherProvider = (address, options) => {
+    const url = new URL(address);
+    assert.equal(url.origin, 'https://enter.tochka.com');
+    assert.equal(options.headers.Authorization, `Bearer ${connection.accessToken}`);
+    const route = url.pathname.replace('/uapi/sbp/v1.0', '');
+    const response = (Data) => Response.json({ Data });
+    if (route === `/merchant/${connection.merchantId}`) return response({ legalId, merchantId: connection.merchantId, status: 'Active' });
+    if (route === `/account/${legalId}`) return response({ AccountList: [{ legalId, accountId, status: 'Active' }] });
+    if (route === `/qr-code/merchant/${connection.merchantId}/${accountId}`) {
+      registrations++;
+      const { Data } = JSON.parse(options.body);
+      assert.equal(Data.amount, 60_000);
+      assert.equal(Data.qrcType, '02');
+      paymentPurpose = Data.paymentPurpose;
+      return response({ qrcId, payload });
+    }
+    if (route === `/qr-codes/${qrcId}/payment-status`) {
+      return response({ paymentList: [{ qrcId, trxId: 'A'.repeat(32), status: 'Accepted' }] });
+    }
+    assert.equal(route, `/qr-code/${qrcId}`);
+    return response({ qrcId, qrcType: '02', currency: 'RUB', amount: 60_000, merchantId: connection.merchantId, accountId,
+      paymentPurpose, payload });
+  };
+  checkout.saveSettings(connection);
+  await checkout.checkConnection();
+  const { operation } = await checkout.start(input);
+  assert.equal(operation.url, payload);
+  assert.equal(operation.provider, 'tochka');
+  controls.now += 8_000;
+  await checkout.tick();
+  await checkout.tick();
+  assert.equal(checkout.view(input.orderId).operation.status, 'paid');
+  assert.equal(registrations, 1);
+  assert.equal(paid(), 1);
+});
+
+test('VTB converts exact kopecks to rubles and books only a matching FPS operation', async (t) => {
+  const { checkout, input, controls, paid } = fixture(t);
+  const connection = { provider: 'vtb', clientId: 'solve-test@ext.vtb.ru', clientSecret: 'provider-password',
+    merchantId: 'resource-123', sellerInn: terminal.sellerInn };
+  const qrcId = 'AD10001RQ10OT70E8LEOT61G16J41I09';
+  const payload = `https://qr.nspk.ru/${qrcId}`;
+  let requestId;
+  let serviceId = 'PS0000000002';
+  controls.otherProvider = (address, options) => {
+    const url = new URL(address);
+    if (url.origin === 'https://open.api.vtb.ru') {
+      const credentials = new URLSearchParams(options.body);
+      assert.equal(credentials.get('client_id'), connection.clientId);
+      assert.equal(credentials.get('client_secret'), connection.clientSecret);
+      return Response.json({ access_token: 'fixture-token', expires_in: 180, token_type: 'Bearer' });
+    }
+    assert.equal(url.origin, 'https://gw.api.vtb.ru');
+    assert.equal(options.headers.Authorization, 'Bearer fixture-token');
+    assert.equal(options.headers['Merchant-Authorization'], connection.merchantId);
+    const body = JSON.parse(options.body);
+    if (url.pathname.endsWith('/static/list')) return Response.json({ legalId: 'LE0000000001', merchantId: 'MA0000000001', data: [] });
+    if (url.pathname.endsWith('/dynamics')) {
+      requestId = body.requestId;
+      assert.equal(body.amount, 600);
+      assert.equal(body.currency, 'RUB');
+      return Response.json({ code: 'RQ00000', requestId, data: { qrcId, payload, status: 'CREATED' } });
+    }
+    assert.ok(url.pathname.endsWith('/dynamics/info'));
+    assert.equal(body.qrcId, qrcId);
+    return Response.json({ requestId, qrcId, currency: 'RUB', amount: 600, state: 'OK', type: 'PAYMENT',
+      transactionId: 'sample-bank-transaction', paymentServiceId: serviceId });
+  };
+  checkout.saveSettings(connection);
+  await checkout.checkConnection();
+  const { operation } = await checkout.start(input);
+  assert.equal(operation.provider, 'vtb');
+  assert.equal(operation.url, payload);
+  controls.now += 8_000;
+  await checkout.tick();
+  assert.equal(checkout.view(input.orderId).operation.status, 'review');
+  assert.equal(paid(), 0);
+  serviceId = 'PS0000000001';
+  controls.now += 61_000;
+  await checkout.tick();
+  assert.equal(checkout.view(input.orderId).operation.status, 'paid');
   assert.equal(paid(), 1);
 });
 

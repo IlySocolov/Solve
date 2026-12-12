@@ -2,7 +2,10 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { serviceUsesInvoicePayment } from '../shared/service-payments.mjs';
 import { RequestError, storedOrderStatus } from './orders.mjs';
 import { alfaSbpProvider } from './alfa-sbp-provider.mjs';
+import { sberSbpProvider } from './sber-sbp-provider.mjs';
 import { tbankSbpProvider } from './tbank-sbp-provider.mjs';
+import { tochkaSbpProvider } from './tochka-sbp-provider.mjs';
+import { vtbSbpProvider } from './vtb-sbp-provider.mjs';
 import { yookassaSbpProvider } from './yookassa-sbp-provider.mjs';
 
 const active = "status IN ('creating', 'pending', 'review')";
@@ -17,7 +20,19 @@ const providers = {
     merchantPattern: /^\d{1,20}$/, minimumKopecks: 100, maximumKopecks: 70_000_000, lifetime: 60 * 60_000 },
   alfa: { connect: alfaSbpProvider, merchantField: 'username', secretField: 'password',
     merchantPattern: /^[A-Za-z\d][A-Za-z\d@._-]{0,127}$/, minimumKopecks: 1, maximumKopecks: 100_000_000, lifetime: 15 * 60_000 },
+  sber: { connect: sberSbpProvider, merchantField: 'username', secretField: 'password',
+    merchantPattern: /^[A-Za-z\d_-]{1,30}$/, secretPattern: /^[ -~]{1,36}$/,
+    extended: true, reconcilesWithoutLink: true, minimumKopecks: 1, maximumKopecks: 100_000_000, lifetime: 15 * 60_000 },
+  tochka: { connect: tochkaSbpProvider, merchantField: 'merchantId', secretField: 'accessToken',
+    merchantPattern: /^[A-Za-z\d]{1,12}$/, secretPattern: /^[A-Za-z\d._~+/=-]{16,8192}$/,
+    extraFields: { account: { pattern: /^\d{20}$/ }, bic: { pattern: /^\d{9}$/ } },
+    extended: true, reconcilesWithoutLink: true, minimumKopecks: 1, maximumKopecks: 100_000_000, lifetime: 15 * 60_000 },
+  vtb: { connect: vtbSbpProvider, merchantField: 'clientId', secretField: 'clientSecret',
+    merchantPattern: /^[A-Za-z\d._-]{1,110}(?:@ext\.vtb\.ru)?$/i, secretPattern: /^[^\p{Cc}\p{Cf}]{1,512}$/u,
+    extraFields: { merchantId: { pattern: /^[A-Za-z\d._-]{1,128}$/, optional: true } },
+    extended: true, reconcilesWithoutLink: true, minimumKopecks: 1, maximumKopecks: 100_000_000, lifetime: 20 * 60_000 },
 };
+const secretPattern = /^[^\p{Cc}\p{Cf}]{1,255}$/u;
 const leaseTime = 30_000;
 const normalPoll = 7_000;
 const reviewPoll = 60_000;
@@ -44,7 +59,16 @@ function publicOperation(row, now) {
 }
 
 function connectionIdentity(row) {
-  // The legacy writer only knows terminal_key. A non-null terminal wins after rollback.
+  // A rollback can write the legacy columns. Its version increment retires the extension.
+  if (row.extension) {
+    try {
+      const { version, provider, merchantId } = JSON.parse(row.extension);
+      if (version === row.version && Object.hasOwn(providers, provider) && providers[provider].extended &&
+          typeof merchantId === 'string' && providers[provider].merchantPattern.test(merchantId)) {
+        return { provider, merchantId };
+      }
+    } catch { /* Fall back to the legacy connection. */ }
+  }
   if (row.terminalKey) return { provider: 'tbank', merchantId: row.terminalKey };
   return { provider: row.provider, merchantId: row.merchantId };
 }
@@ -60,18 +84,25 @@ function sealedPassword(password, key, provider, merchantId) {
   return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
 }
 
-function providerFor(row, key, fetcher) {
+function connectionCredentials(row, key) {
   try {
     const { provider, merchantId } = connectionIdentity(row);
-    const { connect, merchantField, secretField } = providers[provider];
+    const { merchantField, secretField, extraFields } = providers[provider];
     const encrypted = Buffer.from(row.encryptedPassword);
     const decipher = createDecipheriv('aes-256-gcm', key(), encrypted.subarray(0, 12))
       .setAAD(connectionAad(provider, merchantId)).setAuthTag(encrypted.subarray(12, 28));
-    const password = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]).toString('utf8');
-    return connect({ [merchantField]: merchantId, [secretField]: password }, fetcher);
+    const decrypted = Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]).toString('utf8');
+    const { password, extras } = extraFields ? JSON.parse(decrypted) : { password: decrypted };
+    return { [merchantField]: merchantId, [secretField]: password, ...extras };
   } catch {
     throw new RequestError(409, 'Не удалось прочитать подключение СБП. Проверьте настройки.', 'SBP_BANK_CONFIGURATION_UNREADABLE');
   }
+}
+
+function providerFor(row, key, fetcher) {
+  const { provider } = connectionIdentity(row);
+  const credentials = connectionCredentials(row, key);
+  return providers[provider].connect(credentials, fetcher);
 }
 
 function readConnectionInput(input) {
@@ -82,13 +113,22 @@ function readConnectionInput(input) {
   const definition = typeof provider === 'string' && Object.hasOwn(providers, provider) ? providers[provider] : null;
   const merchantId = valid && definition && input[definition.merchantField];
   const password = valid && definition && input[definition.secretField];
-  if (!valid || !definition || Object.keys(input).length !== (explicitProvider ? 4 : 3) ||
+  const fields = Object.entries(definition?.extraFields ?? {});
+  const allowed = new Set([...(explicitProvider ? ['provider'] : []), definition?.merchantField,
+    definition?.secretField, 'sellerInn', ...fields.map(([name]) => name)]);
+  const invalidExtra = fields.some(([name, { pattern, optional }]) => {
+    const value = input[name];
+    return !(optional && (value === undefined || value === '')) && (typeof value !== 'string' || !pattern.test(value));
+  });
+  if (!valid || !definition || Object.keys(input).some((name) => !allowed.has(name)) || invalidExtra ||
       typeof merchantId !== 'string' || !definition.merchantPattern.test(merchantId) || typeof password !== 'string' ||
-      password !== password.trim() || !/^[^\p{Cc}\p{Cf}]{1,255}$/u.test(password) ||
+      password !== password.trim() || !(definition.secretPattern ?? secretPattern).test(password) ||
       typeof input.sellerInn !== 'string' || !/^\d{10}(?:\d{2})?$/.test(input.sellerInn)) {
     throw new RequestError(400, 'Проверьте реквизиты провайдера СБП и ИНН продавца.', 'SBP_BANK_SETTINGS_INVALID');
   }
-  return { provider, merchantId, password, sellerInn: input.sellerInn };
+  const extras = Object.fromEntries(fields.flatMap(([name]) => input[name] ? [[name, input[name]]] : []));
+  return { provider, merchantId, credential: definition.extraFields ? JSON.stringify({ password, extras }) : password,
+    sellerInn: input.sellerInn };
 }
 
 export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, issuerInn, recordPayment, guardBeforeStart, afterPayment,
@@ -97,7 +137,7 @@ export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, iss
     CREATE TABLE IF NOT EXISTS branch_sbp_checkout_settings (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       version INTEGER NOT NULL, terminal_key TEXT, seller_inn TEXT, password BLOB, checked_at TEXT,
-      provider TEXT NOT NULL DEFAULT 'tbank', merchant_id TEXT
+      provider TEXT NOT NULL DEFAULT 'tbank', merchant_id TEXT, provider_extension TEXT
     ) STRICT;
     INSERT OR IGNORE INTO branch_sbp_checkout_settings (singleton, version) VALUES (1, 0);
     CREATE TABLE IF NOT EXISTS branch_sbp_checkout_operations (
@@ -117,22 +157,24 @@ export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, iss
   const settingsColumns = db.prepare('PRAGMA table_info(branch_sbp_checkout_settings)');
   const operationColumns = db.prepare('PRAGMA table_info(branch_sbp_checkout_operations)');
   const hasColumn = (columns, name) => columns.all().some((column) => column.name === name);
-  if (!hasColumn(settingsColumns, 'provider') || !hasColumn(settingsColumns, 'merchant_id') || !hasColumn(operationColumns, 'provider')) {
+  if (!hasColumn(settingsColumns, 'provider') || !hasColumn(settingsColumns, 'merchant_id') ||
+      !hasColumn(settingsColumns, 'provider_extension') || !hasColumn(operationColumns, 'provider')) {
     transact(() => {
       if (!hasColumn(settingsColumns, 'provider')) {
         db.exec("ALTER TABLE branch_sbp_checkout_settings ADD COLUMN provider TEXT NOT NULL DEFAULT 'tbank'");
       }
       if (!hasColumn(settingsColumns, 'merchant_id')) db.exec('ALTER TABLE branch_sbp_checkout_settings ADD COLUMN merchant_id TEXT');
+      if (!hasColumn(settingsColumns, 'provider_extension')) db.exec('ALTER TABLE branch_sbp_checkout_settings ADD COLUMN provider_extension TEXT');
       if (!hasColumn(operationColumns, 'provider')) {
         db.exec("ALTER TABLE branch_sbp_checkout_operations ADD COLUMN provider TEXT NOT NULL DEFAULT 'tbank'");
       }
     });
   }
   const config = db.prepare(`SELECT version, provider, terminal_key AS terminalKey, merchant_id AS merchantId, seller_inn AS sellerInn,
-    password AS encryptedPassword, checked_at AS checkedAt
+    password AS encryptedPassword, checked_at AS checkedAt, provider_extension AS extension
     FROM branch_sbp_checkout_settings WHERE singleton = 1`);
   const storeConfig = db.prepare(`UPDATE branch_sbp_checkout_settings SET version = version + 1, provider = ?, terminal_key = ?,
-    merchant_id = ?, seller_inn = ?, password = ?, checked_at = NULL WHERE singleton = 1`);
+    merchant_id = ?, seller_inn = ?, password = ?, provider_extension = ?, checked_at = NULL WHERE singleton = 1`);
   const setChecked = db.prepare(`UPDATE branch_sbp_checkout_settings SET checked_at = ? WHERE singleton = 1 AND version = ?`);
   const clearChecked = db.prepare(`UPDATE branch_sbp_checkout_settings SET checked_at = NULL
     WHERE singleton = 1 AND version = ? AND checked_at IS ?`);
@@ -152,33 +194,46 @@ export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, iss
   const claim = db.prepare(`UPDATE branch_sbp_checkout_operations SET lease = ?, lease_until = ?
     WHERE id = ? AND ${active} AND next_check_at <= ? AND lease_until <= ?`);
   const sent = db.prepare('UPDATE branch_sbp_checkout_operations SET initialization_sent = 1 WHERE id = ? AND lease = ?');
-  const setBank = db.prepare('UPDATE branch_sbp_checkout_operations SET bank_payment_id = ? WHERE id = ? AND lease = ?');
+  const setBank = db.prepare(`UPDATE branch_sbp_checkout_operations
+    SET bank_payment_id = ?, provider_url = COALESCE(?, provider_url) WHERE id = ? AND lease = ?`);
   const complete = db.prepare(`UPDATE branch_sbp_checkout_operations SET status = ?, provider_url = ?, payment_id = ?,
     updated_at = ?, next_check_at = ?, lease = NULL, lease_until = 0 WHERE id = ? AND lease = ?`);
 
   const iso = () => new Date(clock()).toISOString();
   const hasPending = () => Boolean(activeAny.get());
 
-  function settings() {
+  function settings({ includeDetails = false } = {}) {
     const row = config.get();
     const { provider, merchantId } = connectionIdentity(row);
-    const { merchantField, minimumKopecks, maximumKopecks } = providers[provider];
+    const { merchantField, minimumKopecks, maximumKopecks, extraFields } = providers[provider];
     const configured = Boolean(merchantId && row.encryptedPassword);
+    let details = {};
+    if (includeDetails && configured && extraFields) {
+      try {
+        const credentials = connectionCredentials(row, secretKey);
+        details = Object.fromEntries(Object.keys(extraFields).map((field) => [field, credentials[field] ?? null]));
+      } catch { /* Allow replacement of unreadable credentials from the settings page. */ }
+    }
     return { provider, configured, ready: configured && Boolean(row.checkedAt), [merchantField]: configured ? merchantId : null,
-      sellerInn: row.sellerInn, checkedAt: row.checkedAt, pending: hasPending(), minimumKopecks, maximumKopecks };
+      sellerInn: row.sellerInn, checkedAt: row.checkedAt, pending: hasPending(), minimumKopecks, maximumKopecks, ...details };
   }
 
   function saveSettings(input) {
     const connection = readConnectionInput(input);
     return transact(() => {
       if (hasPending()) throw new RequestError(409, 'Сначала дождитесь завершения активных оплат СБП.', 'SBP_OPERATION_PENDING');
-      if (!connection) storeConfig.run(connectionIdentity(config.get()).provider, null, null, null, null);
-      else {
-        const { provider, merchantId, password, sellerInn } = connection;
-        storeConfig.run(provider, provider === 'tbank' ? merchantId : null, provider === 'tbank' ? null : merchantId,
-          sellerInn, sealedPassword(password, secretKey(), provider, merchantId));
+      const existing = config.get();
+      if (!connection) {
+        const { provider } = connectionIdentity(existing);
+        storeConfig.run(providers[provider].extended ? 'tbank' : provider, null, null, null, null, null);
+      } else {
+        const { provider, merchantId, credential, sellerInn } = connection;
+        const extension = providers[provider].extended ? JSON.stringify({ version: existing.version + 1, provider, merchantId }) : null;
+        storeConfig.run(extension ? 'tbank' : provider, provider === 'tbank' ? merchantId : null,
+          extension || provider === 'tbank' ? null : merchantId, sellerInn,
+          sealedPassword(credential, secretKey(), provider, merchantId), extension);
       }
-      return settings();
+      return settings({ includeDetails: true });
     });
   }
 
@@ -198,7 +253,7 @@ export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, iss
     if (!setChecked.run(iso(), row.version).changes) {
       throw new RequestError(409, 'Настройки подключения изменились. Проверьте связь снова.', 'SBP_BANK_SETTINGS_CHANGED');
     }
-    return settings();
+    return settings({ includeDetails: true });
   }
 
   function view(orderId) {
@@ -249,18 +304,19 @@ export function createBranchSbpCheckout(db, { secretKey, transact, getOrder, iss
           return;
         }
         if (!recovery && !sent.run(row.id, row.lease).changes) return;
-        const bankPaymentId = recovery ? await provider.findPayment(row, { now }) : await provider.initialize(row, { now });
+        const payment = recovery ? await provider.findPayment(row, { now }) : await provider.initialize(row, { now });
+        const { bankPaymentId, url } = typeof payment === 'string' ? { bankPaymentId: payment } : payment ?? {};
         if (!bankPaymentId) {
           finish(row, !recovery ? 'failed' : overdue ? 'expired' : 'creating', { delay: normalPoll });
           return;
         }
-        if (!setBank.run(bankPaymentId, row.id, row.lease).changes) return;
-        row = { ...row, bankPaymentId };
+        if (!setBank.run(bankPaymentId, url ?? null, row.id, row.lease).changes) return;
+        row = { ...row, bankPaymentId, url: url ?? row.url };
       }
-      const bankStatus = recovery ? await provider.status(row) : 'NEW';
+      const bankStatus = recovery ? await provider.status(row, { now }) : 'NEW';
       if (bankStatus === 'CONFIRMED') {
         try {
-          if (row.url && confirm(row)) return;
+          if ((row.url || providers[row.provider].reconcilesWithoutLink) && confirm(row)) return;
         } catch {
           // Keep the reservation until the already confirmed payment can be recorded.
         }

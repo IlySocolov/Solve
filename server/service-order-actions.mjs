@@ -149,9 +149,9 @@ export function createServiceOrderActions(db, { detailing = false } = {}) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_id, item_id, created_at) DO NOTHING`);
   const approvalNotices = db.prepare(`SELECT n.id, n.order_id AS orderId, n.order_number AS orderNumber,
     n.item_id AS itemId, n.item_name AS itemName, n.decision, n.decision_source AS decisionSource, n.decision_by AS decisionBy,
-    n.created_at AS createdAt, r.read_at AS readAt FROM service_approval_notices n
+    n.created_at AS createdAt, (SELECT min(r.read_at) FROM service_approval_notice_reads r WHERE r.notice_id = n.id) AS readAt
+    FROM service_approval_notices n
     JOIN orders o ON o.enterprise = 'service' AND o.id = n.order_id
-    LEFT JOIN service_approval_notice_reads r ON r.notice_id = n.id AND r.account_id = ?
     ORDER BY n.created_at DESC, n.id DESC LIMIT 150`);
   const readApprovalNotice = db.prepare(`INSERT OR IGNORE INTO service_approval_notice_reads (notice_id, account_id, read_at)
     SELECT id, ?, ? FROM service_approval_notices WHERE id = ?`);
@@ -278,8 +278,8 @@ export function createServiceOrderActions(db, { detailing = false } = {}) {
       addApprovalNotice.run(`approval-${randomUUID()}`, order.id, order.number, item.id, item.name, item.approval,
         item.decisionSource, item.decisionBy, item.decisionAt);
     },
-    approvalNotices(accountId) {
-      return approvalNotices.all(accountId).map((entry) => ({
+    approvalNotices() {
+      return approvalNotices.all().map((entry) => ({
         ...entry, kind: 'approval',
         title: entry.decision === 'approved' ? 'Допработа согласована' : 'Допработа отклонена',
         message: `${entry.itemName} · Наряд № ${entry.orderNumber}`,

@@ -12,7 +12,7 @@ import { api, crmApiPath, moscowDate, money, shortDate } from './data.js'
 import { payoutAccruals, workDayMotivation } from './employeeStaff.js'
 import PhoneInput from './PhoneInput.jsx'
 import { washPhoneMatcher } from './orderPhone.js'
-import { employeePositionChoices, isSeniorPayrollPosition } from '../../shared/employee-positions.mjs'
+import { employeePositionChoices } from '../../shared/employee-positions.mjs'
 import { confirmedMotivationBases, confirmedMotivationRules } from '../../shared/staff-motivation-confirmation.mjs'
 import './wash-employees.css'
 
@@ -169,13 +169,12 @@ function EmployeeDocuments({ employeeId, canManage }) {
   </section>
 }
 
-function StaffCard({ employee, motivations, canViewFinancials, canManageSeniorPayroll, onSave, onCancel }) {
+function StaffCard({ employee, motivations, canViewFinancials, onSave, onCancel }) {
   const payrollRestricted = employee?.payrollRestricted
-  const positions = employeePositionChoices(employee?.position).filter((value) =>
-    value === employee?.position || canManageSeniorPayroll !== false || !isSeniorPayrollPosition(value))
+  const positions = employeePositionChoices(employee?.position, 'wash')
   const [name, setName] = useState(employee?.name ?? '')
   const [phone, setPhone] = useState(employee?.phone ?? '')
-  const [position, setPosition] = useState(employee?.position ?? '')
+  const [position, setPosition] = useState(employee ? employee.position ?? '' : positions[0])
   const [motivationId, setMotivationId] = useState(employee?.motivationId ?? '')
   const [dismissedAt, setDismissedAt] = useState(() => isDismissed(employee) ? employee.dismissedAt || moscowDate() : '')
   const [workdays, setWorkdays] = useState(employee?.workdays ?? [])
@@ -218,7 +217,7 @@ function StaffCard({ employee, motivations, canViewFinancials, canManageSeniorPa
       <label>Телефон<PhoneInput maxLength={48} value={phone} onChange={event => setPhone(event.target.value)} /></label>
       <label>Должность
         <CrmSelect value={payrollRestricted ? employee.position ?? '' : position} disabled={payrollRestricted} onChange={event => setPosition(event.target.value)}>
-          <option value="">Не указана</option>
+          {employee && !employee.position && <option value="">Не указана</option>}
           {positions.map(role => <option key={role} value={role}>{role}</option>)}
         </CrmSelect>
       </label>
@@ -263,7 +262,7 @@ function StaffCard({ employee, motivations, canViewFinancials, canManageSeniorPa
   </form>
 }
 
-function EmployeeDirectory({ employees, motivations, todayTotals, canViewFinancials, canManageSeniorPayroll, targetId, onSave, onSettlePayroll, payrollBalances, staffAppBranchId, onStaffAccessSaved }) {
+function EmployeeDirectory({ employees, motivations, todayTotals, canViewFinancials, targetId, onSave, onSettlePayroll, payrollBalances, staffAppBranchId, onStaffAccessSaved }) {
   const [selectedId, setSelectedId] = useState(targetId ?? null)
   const [creating, setCreating] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -319,12 +318,11 @@ function EmployeeDirectory({ employees, motivations, todayTotals, canViewFinanci
         {employee && <span className={'crm-badge ' + (isDismissed(employee) ? 'neutral' : 'green')}>{isDismissed(employee) ? 'Уволен' : 'Работает'}</span>}
       </header>
       <StaffCard key={(employee?.id ?? 'new') + ':' + revision} employee={employee} motivations={motivations} canViewFinancials={canViewFinancials}
-        canManageSeniorPayroll={canManageSeniorPayroll}
         onSave={canManage ? save : undefined} onCancel={creating ? () => setCreating(false) : undefined} />
       <PayrollSettlement employee={employee} balance={payrollBalances.get(employee?.id)} onSettle={onSettlePayroll} />
       {employee && staffAppBranchId && canManage &&
         <StaffAccess key={employee.id + ':access:' + revision} employee={employee} onSaved={onStaffAccessSaved} />}
-      {employee && <EmployeeDocuments key={employee.id} employeeId={employee.id} canManage={canManage} />}
+      {employee && canManage && <EmployeeDocuments key={employee.id} employeeId={employee.id} canManage />}
     </section>}
   </div>
 }
@@ -669,6 +667,7 @@ export default function WashEmployees({
   const [period, setPeriod] = useState(() => ({ from: today, to: today }))
   const [creatingAccrual, setCreatingAccrual] = useState(false)
   const motivations = (state.staffGroups ?? []).filter(group => group.kind === 'motivation')
+  const executors = state.employees.filter(({ workforceAccount }) => !workforceAccount)
   const payrollBalances = new Map((state.employeePayrollBalances ?? []).map((item) => [item.employeeId, item]))
   const todayTotals = canViewFinancials ? totalsByEmployee(payoutAccruals(state.orders, {
     from: today, to: today, monthly: state.employeeMotivationAccruals,
@@ -710,9 +709,8 @@ export default function WashEmployees({
         }}>{tabLabels[id]}</button>)}
     </nav>
     <div hidden={section !== 'directory'}>
-      <EmployeeDirectory employees={state.employees} motivations={motivations} todayTotals={todayTotals}
+      <EmployeeDirectory employees={executors} motivations={motivations} todayTotals={todayTotals}
         canViewFinancials={canViewFinancials} targetId={searchTarget?.kind === 'wash-staff' ? searchTarget.id : undefined}
-        canManageSeniorPayroll={state.canManageSeniorPayroll}
         onSettlePayroll={onSettlePayroll} payrollBalances={payrollBalances}
         onSave={onSaveEmployee} staffAppBranchId={staffAppBranchId} onStaffAccessSaved={onStaffAccessSaved} />
     </div>

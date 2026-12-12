@@ -132,4 +132,21 @@ test('classic iPad login shares live tenant and wash-order contracts and preserv
   assert.equal(ready.status, 'ready');
   await send('/lite/logout', { csrf: statusForm.csrf }, 303);
   await request(workspace, { classic: true, status: 302 });
+
+  const { data: serviceBranch } = await admin(companyApi + '/branches', {
+    method: 'POST', body: { name: 'Автосервис', enterprise: 'service' },
+  });
+  const { data: receptionistInvite } = await admin(companyApi + '/invitations', { method: 'POST', status: 201,
+    body: { role: 'receptionist', email: 'reception@lite.example.test', name: 'Приёмщик', branchIds: [serviceBranch.id] } });
+  const receptionistLogin = await request('/api/tenant/invitations/accept', { method: 'POST',
+    body: { email: receptionistInvite.email, password, token: receptionistInvite.link.split('#')[1] } });
+  const receptionistCookie = receptionistLogin.response.headers.getSetCookie()[0].split(';')[0];
+  const receptionist = (path, status) => request(path, { status, classic: true, explicitCookie: receptionistCookie });
+  const receptionistApi = `/api/t/${company.slug}/b/${serviceBranch.id}`;
+  await receptionist(receptionistApi + '/state', 200);
+  await receptionist(receptionistApi + '/messengers', 403);
+  await receptionist(workspace, 404);
+  for (const section of ['dashboard', 'marketing', 'messengers', 'inventory', 'employees', 'finance', 'settings']) {
+    await receptionist(`/lite/t/${company.slug}/b/${serviceBranch.id}/${section}`, 404);
+  }
 });

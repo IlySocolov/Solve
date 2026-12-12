@@ -9,6 +9,7 @@ import DemoPaymentSettings from './DemoPaymentSettings.jsx'
 import LivePaymentProviders from './LivePaymentProviders.jsx'
 import { branchPluginDefinitions as definitions } from './branchPluginSettings.js'
 import { api } from './data.js'
+import { MARKETING_DASHBOARD_PAGE } from './serviceNavigation.js'
 import './branch-plugin-settings.css'
 
 const endpoint = '/branch-plugins'
@@ -47,11 +48,11 @@ function currentPluginState(registryPlugin, legacyPlugin) {
 
 function PluginList({ snapshot, loadError, registry, idPrefix, onOpen }) {
   const entries = Object.entries(definitions).map(([key, definition]) => {
-    const communication = supportsBranchPluginNotifications(key)
+    const registryOnly = key === 'dashboard' || supportsBranchPluginNotifications(key)
     const registryPlugin = registry?.data?.plugins.find(item => item.key === key)
-    const plugin = currentPluginState(registryPlugin, communication ? null : snapshot?.plugins?.[key])
-    const loaded = registry?.data || (!communication && snapshot)
-    const failure = registry?.error || (!communication && loadError && !registry?.loading)
+    const plugin = currentPluginState(registryPlugin, registryOnly ? null : snapshot?.plugins?.[key])
+    const loaded = registry?.data || (!registryOnly && snapshot)
+    const failure = registry?.error || (!registryOnly && loadError && !registry?.loading)
     return { key, ...definition, status: displayStatus(plugin ?? (loaded ? disabledPlugin : null), failure ? 'unknown' : 'loading') }
   }).sort((left, right) => statusOrder[left.status] - statusOrder[right.status])
 
@@ -87,7 +88,7 @@ export default function BranchPluginSettings({ enterprise, bays = [], registry, 
   const communication = supportsBranchPluginNotifications(selected)
   const legacyReadOnly = loadError?.status === 403
   const mayManage = registry?.data?.canManage === true
-  const usesRegistry = communication || !mayManage || legacyReadOnly
+  const usesRegistry = selected === 'dashboard' || communication || !mayManage || legacyReadOnly
   const registryPlugin = selected ? registry?.data?.plugins.find(item => item.key === selected) : null
   const legacyPlugin = usesRegistry ? null : snapshot?.plugins?.[selected]
   const plugin = currentPluginState(registryPlugin, legacyPlugin) ?? disabledPlugin
@@ -162,6 +163,10 @@ export default function BranchPluginSettings({ enterprise, bays = [], registry, 
         {!showOverview && <p>{definitions[selected].description}</p>}
       </section>
       {showOverview && <BranchPluginOverview pluginKey={selected} />}
+      {selected === 'dashboard' && enabled && canOpen?.(MARKETING_DASHBOARD_PAGE) &&
+        <section className="crm-panel branch-plugin-panel">
+          <button type="button" className="btn ghost" onClick={() => onNavigate?.(MARKETING_DASHBOARD_PAGE)}>Открыть дашборд</button>
+        </section>}
       {canEditPlugin && <>
         {selected === 'camera_monitoring' && <BranchCameraSettings plugin={plugin} bays={bays}
           onChanged={() => synchronize()} />}

@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isBranchPluginKey, supportsBranchPluginNotifications } from '../shared/branch-plugins.mjs';
-import { isSeniorPayrollPosition } from '../shared/employee-positions.mjs';
+import { dashboardSources } from '../shared/dashboard.mjs';
+import { dateKey, payoutAccruals } from '../shared/payout-accruals.mjs';
 import { supportsVehicleInspection } from '../shared/detailing-intake.mjs';
-import { dateKey } from '../shared/payout-accruals.mjs';
 import { readLegacyBranchPluginProviders } from './branch-plugin-providers.mjs';
+import { dashboardStatusInput } from './branch-dashboard.mjs';
 import { requestBody, sendJson } from './http.mjs';
 import { isDetailingDemoBranch } from './detailing-demo.mjs';
 import { createDetailingInspectionRouter, matchDetailingInspectionDevice } from './detailing-inspection-router.mjs';
@@ -15,11 +16,12 @@ import { sendSupportAttachment, supportBodyLimit } from './platform-support.mjs'
 import { staffSmsMessage } from './staff-sms-message.mjs';
 import { RequestError, requireText } from './orders.mjs';
 import { isFormSubmission } from './request-limits.mjs';
-import { readOwnerFinance, readOwnerWashPayoutRevision, reportRange } from './owner-finance.mjs';
+import { readOwnerFinance, readOwnerWashPayoutRevision, reportBranchScope, reportPagination, reportRange } from './owner-finance.mjs';
 import { readOwnerPayoutJournal } from './owner-payout-journal.mjs';
 import { readOwnerAccrualJournal } from './owner-accrual-journal.mjs';
 import { readOwnerExpenseDetail, readOwnerOrderDetail } from './owner-finance-details.mjs';
 import { readOwnerExpenseJournal, readOwnerIncomeJournal, readOwnerRefundJournal } from './owner-finance-journal.mjs';
+import { assignedPayrollBranches, personalPayrollScope, subordinatePayrollCards, subordinatePayrollScope, supervisesPayrollMember } from './workspace-payroll-access.mjs';
 import { terminalDeviceToken } from './branch-terminal-connection.mjs';
 import { sberCallbackPath } from './sber-connection.mjs';
 import { branchEnterprise, canUseBranch, canUseWashStaffBranch } from './workspaces.mjs';
@@ -29,15 +31,17 @@ import { companyAssignableRoles, isCompanyRoleBranchEligible, teamInvitationRole
 import { tenantInvitationMail } from './tenant-invitation-mail.mjs';
 
 const privileged = ['owner', 'manager'];
-const washOperationsRoles = [...privileged, 'administrator'];
-const inspectionHandoffRoles = [...washOperationsRoles, 'receptionist'];
-const messengerRoles = [...washOperationsRoles, 'receptionist'];
+const branchOperationsRoles = [...privileged, 'administrator'];
+const inspectionHandoffRoles = [...branchOperationsRoles, 'receptionist'];
+const messengerRoles = branchOperationsRoles;
 const payers = ['owner', 'accountant'];
 const companyEditors = ['owner', 'support'];
 const memberEditors = ['owner'];
+const personalPayrollRoles = ['manager', 'administrator', 'receptionist'];
+const workspacePayrollId = /^[\w-]{1,100}$/;
 const financeBranchReports = new Map([
-  ['finance/income', readOwnerIncomeJournal],
-  ['finance/refunds', readOwnerRefundJournal],
+  ['finance/income', (workspaces, tenantId, query, scope) => readOwnerIncomeJournal(workspaces, tenantId, query, undefined, scope)],
+  ['finance/refunds', (workspaces, tenantId, query, scope) => readOwnerRefundJournal(workspaces, tenantId, query, undefined, scope)],
   ['finance/order-detail', readOwnerOrderDetail],
   ['finance/expense-detail', readOwnerExpenseDetail],
 ]);
@@ -45,8 +49,9 @@ const platformSupportReaders = ['owner', 'support', 'viewer'];
 const photoRoutes = /^\/orders\/[\w-]+\/photos(?:\/[\w-]+)?$/;
 const photoNoticeRoute = /^\/assignment-notices\/[\w-]+$/;
 const orderMoneyRoute = /^\/api\/orders\/[\w-]+\/(?:payments|refunds)$/;
-const branchFinancialRoute = /^\/(?:expenses|terminal-checkout|catalog\/wash-checkout-(?:settings|qr)|orders\/[\w-]+\/(?:payments|refunds|sbp-checkout|terminal-checkout))(?:\/|$)/;
+const receptionRestrictedRoute = /^\/(?:dashboard|marketing|messengers|telephony|website-leads|inventory|employees|employee-shifts|staff-groups|staff-motivation|employee-payouts|expenses|finance|plugins|branch-plugins|terminal-checkout|workplaces|enterprise-profile|staff-access|demo-payments|catalog|orders\/[\w-]+\/(?:payments|refunds|sbp-checkout|terminal-checkout|stock-issue))(?:\/|$)/;
 const financialField = /(?:cost|profit|margin|compensation|pieceworkAccrued|motivation(?:Accruals|Snapshots))|^(?:payments|refunds|voidedPayments|rateOverrides|purchasePriceKopecks)$/i;
+const payrollField = /(?:payroll|salary|compensation|piecework|motivation|rateOverrides)/i;
 const slugPattern = '[a-z\\d-]+';
 const safePart = '[a-zA-Z\\d-]+';
 const companyRoute = new RegExp(`^/api/platform/companies/(${safePart})(?:/(branches|members|invitations)(?:/(${safePart}))?)?$`);
@@ -63,7 +68,7 @@ const tenantRoute = new RegExp(`^/api/t/(${slugPattern})(?:/(.*))?$`);
 const terminalDeviceRoute = new RegExp(`^/api/terminal-checkout/(${slugPattern})/(${safePart})/device$`);
 const branchCrmRoute = new RegExp(`^b/(${safePart})(/.*)?$`);
 const memberRoute = new RegExp(`^(members|invitations|branches)(?:/(${safePart}))?$`);
-const workspaceOwnerOnly = /^\/api\/(?:employee-shifts|staff-groups|employee-payouts|enterprise-profile|employees\/[^/]+\/documents|catalog)(?:\/|$)/;
+const workspaceOwnerOnly = /^\/api\/(?:employee-shifts|staff-groups|employee-payouts|enterprise-profile|employees\/[^/]+\/documents|catalog|inventory\/warehouses)(?:\/|$)/;
 const platformInvoiceRoute = new RegExp(`^/api/platform/invoices/(${safePart})/pdf$`);
 const customerInvoiceRoute = new RegExp(`^billing/invoices/(${safePart})/pdf$`);
 const platformDocumentRoute = new RegExp(`^/api/platform/documents/(${safePart})/pdf$`);
@@ -98,15 +103,48 @@ function missing() {
   throw new RequestError(404, 'Запрос не найден.');
 }
 
-function withoutFinancialFields(value) {
-  if (Array.isArray(value)) return value.map(withoutFinancialFields);
+function withoutFinancialFields(value, hiddenFields = financialField) {
+  if (Array.isArray(value)) return value.map((field) => withoutFinancialFields(field, hiddenFields));
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !financialField.test(key))
-    .map(([key, field]) => [key, withoutFinancialFields(field)]));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !hiddenFields.test(key))
+    .map(([key, field]) => [key, withoutFinancialFields(field, hiddenFields)]));
 }
 
 function withoutWashCompensation({ motivationSnapshots, motivationAccruals, ...order }) {
   return order;
+}
+
+function withoutOrderPayroll(order, hiddenFields = payrollField) {
+  const view = withoutFinancialFields(order, hiddenFields);
+  if (Array.isArray(view?.detailPerformers)) {
+    view.detailPerformers = view.detailPerformers.map(({ employeeId, payMode }) => ({
+      employeeId, percent: 0, ...(payMode && { payMode }),
+    }));
+  }
+  return view;
+}
+
+function scopedOrderPayroll(order, eligible) {
+  const allowedPayroll = ({ employeeId }) => eligible.has(employeeId);
+  return {
+    ...order,
+    ...(Array.isArray(order.items) && { items: order.items.map((item) =>
+      eligible.has(item.employeeId || order.employeeId) ? item : withoutFinancialFields(item, payrollField)) }),
+    ...(Array.isArray(order.detailPerformers) && { detailPerformers: order.detailPerformers.map((member) =>
+      allowedPayroll(member) ? member : { employeeId: member.employeeId, percent: 0 }) }),
+    ...(Array.isArray(order.motivationSnapshots) && { motivationSnapshots: order.motivationSnapshots.map((snapshot) =>
+      ({ ...snapshot, participants: (snapshot.participants ?? []).filter(allowedPayroll) })) }),
+    ...(Array.isArray(order.motivationAccruals) && { motivationAccruals: order.motivationAccruals.filter(allowedPayroll) }),
+  };
+}
+
+function payrollTotalsByDay({ orders, employeeMotivationAccruals }) {
+  const totals = new Map();
+  for (const { stamp, amount } of payoutAccruals(orders, { monthly: employeeMotivationAccruals })) {
+    const date = dateKey.format(stamp);
+    totals.set(date, (totals.get(date) ?? 0) + Math.round(amount * 100));
+  }
+  return Array.from(totals, ([date, kopecks]) => ({ date, amount: kopecks / 100 }));
 }
 
 function sendDocument(response, document) {
@@ -638,11 +676,12 @@ export function createPlatformRouter({
       if (workspaceUpdateStream && branch.enterprise === 'service') requireRole(inspectionHandoffRoles, context.role);
       if (washStaffAccess && !['wash', 'service', 'detailing'].includes(branch.enterprise)) return missing();
       if (washStaffAccess) requireRole(privileged, context.role);
-      if (branchStaffMotivation) requireRole(washOperationsRoles, context.role);
-      if (workspaceUpdateStream && branch.enterprise === 'wash') requireRole(washOperationsRoles, context.role);
-      if (context.role === 'administrator' && branchFinancialRoute.test(tail ?? '')) {
-        requireRole(privileged, context.role);
+      if (branchStaffMotivation) requireRole(privileged, context.role);
+      if (workspaceUpdateStream && branch.enterprise === 'wash') requireRole(branchOperationsRoles, context.role);
+      if (context.role === 'receptionist' && receptionRestrictedRoute.test(tail ?? '')) {
+        requireRole(branchOperationsRoles, context.role);
       }
+      if (context.role === 'administrator' && workplaceSettings && method === 'PUT') requireRole(privileged, context.role);
       if (branch.enterprise === 'wash' && !isGet(method) && washBoxCatalogRoute.test(tail ?? '')) {
         throw new RequestError(403, 'Откройте «Настройки → Боксы» в этом филиале, чтобы изменить боксы.', 'WASH_BOXES_PLATFORM_ONLY');
       }
@@ -663,10 +702,11 @@ export function createPlatformRouter({
       if (isExport) requireRole(['owner'], context.role);
       else if (!isGet(method) && !canMarkNotice) {
         if (!access.canWrite) throw new RequestError(403, 'Сервис открыт в режиме чтения. Проверьте подписку.');
-        if (workspaceOwnerOnly.test(`/api${tail}`) || tail?.endsWith('/edit-access') || tail?.startsWith('/inventory/')) {
-          requireRole(privileged, context.role);
+        if (workspaceOwnerOnly.test(`/api${tail}`)) requireRole(privileged, context.role);
+        if (tail?.endsWith('/edit-access') || tail?.startsWith('/inventory/') ||
+            (method === 'DELETE' && /^\/(?:clients|organizations)\/[\w-]+$/.test(tail ?? ''))) {
+          requireRole(branchOperationsRoles, context.role);
         }
-        if (method === 'DELETE' && /^\/(?:clients|organizations)\/[\w-]+$/.test(tail ?? '')) requireRole(privileged, context.role);
       }
       if (/^\/employees\/[^/]+\/documents(?:\/|$)/.test(tail ?? '')) requireRole(privileged, context.role);
       return { context, branch, access };
@@ -681,7 +721,7 @@ export function createPlatformRouter({
             throw new RequestError(403, 'Доступ сотрудника к этому филиалу закрыт.');
           }
         }
-        return { actorId: live.user.id, canWrite: access.canWrite };
+        return { actorId: live.user.id, canWrite: access.canWrite && live.role !== 'administrator' };
       };
       if (isGet(method)) {
         const settings = await workspaces.withWorkspace(branch, (workspace) => {
@@ -744,7 +784,7 @@ export function createPlatformRouter({
     const demoDetailing = !production && isDetailingDemoBranch(context.tenant, branch);
     if (demoPaymentRoute.test(tail ?? '')) {
       if (!hasSandboxPayments) return missing();
-      requireRole(privileged, context.role);
+      requireRole(branchOperationsRoles, context.role);
     }
     function pluginContext() {
       const { context: live, branch: current } = requireContext();
@@ -767,6 +807,13 @@ export function createPlatformRouter({
     function operationProviderStates(key, live, current, providers) {
       return supportsBranchPluginNotifications(key) ? communicationProviderStates(live.tenant, current) : providers;
     }
+    function requireAvailableBranchPlugin(key, providers) {
+      const { live, current, scope } = pluginContext();
+      const states = operationProviderStates(key, live, current, providers);
+      const plugin = branchPlugins.list(scope, states).plugins.find((entry) => entry.key === key);
+      if (!plugin?.available) throw new RequestError(403, 'Плагин недоступен для этого филиала.', 'BRANCH_PLUGIN_UNAVAILABLE');
+      return plugin;
+    }
     const branchPluginAccess = branchPlugins && {
       emulator: demoPaymentsEnabled,
       recoverSandboxPayments: production && hasSandboxPayments,
@@ -779,11 +826,10 @@ export function createPlatformRouter({
         const { scope } = pluginContext();
         return branchPlugins.list(scope, providers);
       },
-      requireAvailable(key, providers) {
-        const { live, current, scope } = pluginContext();
-        const states = operationProviderStates(key, live, current, providers);
-        const plugin = branchPlugins.list(scope, states).plugins.find((entry) => entry.key === key);
-        if (!plugin?.available) throw new RequestError(403, 'Плагин недоступен для этого филиала.', 'BRANCH_PLUGIN_UNAVAILABLE');
+      requireAvailable: requireAvailableBranchPlugin,
+      requireEnabled(key, providers) {
+        const plugin = requireAvailableBranchPlugin(key, providers);
+        if (!plugin.enabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED');
         return plugin;
       },
       requireNewOperation(key, providers) {
@@ -794,7 +840,7 @@ export function createPlatformRouter({
     const avitoRoute = avitoWorkspaceRoute.exec(tail ?? '');
     if (avito && avitoRoute) {
       requireRole(privileged, context.role);
-      branchPluginAccess?.requireAvailable('messenger');
+      branchPluginAccess?.requireEnabled('messenger');
       const [, action, accountId] = avitoRoute;
       const binding = { tenantId: context.tenant.id, branchId, userId: context.user.id };
       if (method === 'GET' && !action && !accountId) return sendJson(response, 200, avito.status(binding));
@@ -810,7 +856,7 @@ export function createPlatformRouter({
       if (!session) throw new RequestError(401, 'Войдите в сервис.');
       const activeBinding = { ...binding, sessionHash: session.sessionFingerprint };
       requireRole(privileged, pluginContext().live.role);
-      branchPluginAccess?.requireAvailable('messenger');
+      branchPluginAccess?.requireEnabled('messenger');
       return sendJson(response, 200, connect
         ? avito.start(activeBinding, request, connectionId)
         : await avito.disconnect(activeBinding, accountId));
@@ -832,47 +878,103 @@ export function createPlatformRouter({
       }
       return methodError();
     }
+    const dashboardStream = tail === '/dashboard/stream';
+    if (branchPlugins && (tail === '/dashboard' || dashboardStream)) {
+      if (!isGet(method) && (dashboardStream || method !== 'PATCH')) return methodError();
+      function authorizeDashboard(source) {
+        const { live, current, scope } = pluginContext();
+        requireRole(messengerRoles, live.role);
+        branchPlugins.requireNewOperation(scope, 'dashboard');
+        const plugins = branchPlugins.list(scope, communicationProviderStates(live.tenant, current)).plugins;
+        const sources = dashboardSources.filter(key => plugins.some(plugin => plugin.key === key && plugin.enabled));
+        if (source && !sources.includes(source)) {
+          throw new RequestError(403, 'Источник карточки недоступен в этом филиале.', 'DASHBOARD_SOURCE_DISABLED');
+        }
+        return { current, scope, sources, actorId: live.user.id };
+      }
+      const readDashboard = () => {
+        const { current, sources } = authorizeDashboard();
+        return workspaces.withWorkspace(current, workspace => ({ items: workspace.dashboard().list(sources) }));
+      };
+      const wakeKey = `dashboard:${context.tenant.id}:${branch.id}`;
+      if (dashboardStream) return sendNotificationStream(response, readDashboard, { event: 'dashboard', wakeKey });
+      if (isGet(method)) return sendJson(response, 200, await readDashboard());
+
+      authorizeDashboard();
+      const input = dashboardStatusInput(await requestBody(request, 4096));
+      const authorizeSource = () => authorizeDashboard(input.source);
+      const { current: writingBranch, scope } = authorizeSource();
+      const item = await workspaces.withWorkspace(writingBranch, async workspace => {
+        const dashboard = workspace.dashboard();
+        let summary;
+        if (input.status !== null && !dashboard.get(input.source, input.itemId)) {
+          if (input.source === 'website_leads') {
+            if (!websiteLeads) return missing();
+            const lead = websiteLeads.get(scope, input.itemId);
+            summary = { title: lead.name || lead.phone || lead.email, detail: lead.message || lead.sourceName, sourceCreatedAt: lead.createdAt };
+          } else if (input.source === 'telephony') {
+            summary = await workspace.dashboardCall(input, { demoDetailing });
+            if (!summary) throw new RequestError(409, 'Обновите журнал звонков и повторите.', 'DASHBOARD_CALL_REFRESH');
+          } else {
+            const channels = messengerIntegrations.map(integration => integration.forScope(scope));
+            const channel = channels.find(entry => (!input.provider || entry.provider === input.provider) && entry.owns(input.itemId));
+            if (channel?.readLimit) requestLimits.check(channel.readLimit, { user: context.user.id, branch: scope.branchId, company: scope.tenantId });
+            const demoScope = demoDetailing ? requireServiceSession().editScope : undefined;
+            const conversation = channel ? await channel.contactConversation?.(input.itemId, authorizeSource)
+              : workspace.dashboardConversation(input.itemId, demoScope);
+            if (!conversation || (input.provider && conversation.provider !== input.provider)) {
+              throw new RequestError(404, 'Переписка не найдена.');
+            }
+            summary = { provider: conversation.provider, title: conversation.name, detail: conversation.preview,
+              sourceCreatedAt: conversation.lastMessageAt || conversation.updatedAt };
+          }
+        }
+        const { actorId } = authorizeSource();
+        return dashboard.change(input, summary, actorId);
+      });
+      wakeNotificationStreams(wakeKey);
+      return sendJson(response, 200, { item });
+    }
+    function authorizeWebsiteLeads(settings) {
+      const { live, scope } = pluginContext();
+      requireRole(settings ? privileged : messengerRoles, live.role);
+      if (settings) branchPluginAccess.requireEnabled('website_leads');
+      else branchPluginAccess.requireAvailable('website_leads');
+      return { scope, actorId: live.user.id };
+    }
     const websiteWebhookSettings = websiteLeads && branchPluginAccess && websiteWebhookSettingsRoute.exec(tail ?? '');
     if (websiteWebhookSettings) {
       const [, id, rotation] = websiteWebhookSettings;
       const methodAllowed = id && !rotation ? method === 'PATCH' : method === 'POST';
       if (!methodAllowed) return methodError();
-      const scope = { tenantId: context.tenant.id, branchId };
-      requireRole(privileged, context.role);
-      branchPluginAccess.requireAvailable('website_leads');
-      const input = rotation ? undefined : await requestBody(request, 4096);
-      const { context: live } = requireContext();
-      requireRole(privileged, live.role);
-      branchPluginAccess.requireAvailable('website_leads');
+      const { scope } = authorizeWebsiteLeads(true);
       if (rotation) return sendJson(response, 200, websiteLeads.rotateWebhookKey(scope, id));
-      if (id) return sendJson(response, 200, websiteLeads.updateWebhook(scope, id, input));
-      return sendJson(response, 201, websiteLeads.createWebhook(scope, input));
+      const input = await requestBody(request, 4096);
+      const { scope: currentScope } = authorizeWebsiteLeads(true);
+      if (id) return sendJson(response, 200, websiteLeads.updateWebhook(currentScope, id, input));
+      return sendJson(response, 201, websiteLeads.createWebhook(currentScope, input));
     }
     const websiteMatch = websiteLeads && branchPluginAccess && websiteLeadsRoute.exec(tail ?? '');
     if (websiteMatch) {
       const [, action] = websiteMatch;
       if (production && action === 'test') return missing();
       const key = 'website_leads';
-      const scope = { tenantId: context.tenant.id, branchId };
       const settings = action === 'settings' || action === 'settings/form-key' || action === 'test';
-      requireRole(settings ? privileged : messengerRoles, context.role);
-      branchPluginAccess.requireAvailable(key);
+      const { scope } = authorizeWebsiteLeads(settings);
       if (isGet(method) && !action) return sendJson(response, 200, websiteLeads.list(scope, { before: url.searchParams.get('before') }));
       if (isGet(method) && action === 'settings') return sendJson(response, 200, websiteLeads.settings(scope));
       if (isGet(method) && !settings) return sendJson(response, 200, websiteLeads.details(scope, action));
       if (!(method === 'PATCH' && (action === 'settings' || !settings && action)) &&
           !(method === 'POST' && ['settings/form-key', 'test'].includes(action))) return methodError();
-      const input = action === 'settings/form-key' ? {} : await requestBody(request, 4096);
-      const { context: live } = requireContext();
-      requireRole(settings ? privileged : messengerRoles, live.role);
-      branchPluginAccess.requireAvailable(key);
-      if (action === 'settings') return sendJson(response, 200, websiteLeads.saveSettings(scope, input));
       if (action === 'settings/form-key') return sendJson(response, 200, websiteLeads.rotateFormKey(scope));
+      const input = await requestBody(request, 4096);
+      const { scope: currentScope, actorId } = authorizeWebsiteLeads(settings);
+      if (action === 'settings') return sendJson(response, 200, websiteLeads.saveSettings(currentScope, input));
       if (action === 'test') {
         branchPluginAccess.requireNewOperation(key);
-        return sendJson(response, 200, websiteLeads.testSubmit(scope, { input }));
+        return sendJson(response, 200, websiteLeads.testSubmit(currentScope, { input }));
       }
-      return sendJson(response, 200, websiteLeads.update(scope, action, input, live.user.id));
+      return sendJson(response, 200, websiteLeads.update(currentScope, action, input, actorId));
     }
     if (branchPluginAccess && tail === '/telephony/authorize-call') {
       if (method !== 'POST') return methodError();
@@ -975,18 +1077,32 @@ export function createPlatformRouter({
     if (branch.enterprise === 'detailing' && transform.searchParams.get('enterprise') === 'detailing') {
       transform.searchParams.set('enterprise', 'service');
     }
-    const mayViewFinancials = () => allowed(privileged, requireContext().context.role);
-    const isBranchAdministrator = () => requireContext().context.role === 'administrator';
-    const seniorPayrollAccess = (live = requireContext().context) => live.role === 'manager'
-      ? new Set(identity.seniorPayrollEmployeeIds?.(live.tenant.id, branchId) ?? [])
-      : null;
+    const mayViewFinancials = () => allowed(branchOperationsRoles, requireContext().context.role);
+    const mayViewPayroll = () => allowed(privileged, requireContext().context.role);
+    function payrollEmployeeIds(workspace, live, members = identity.members(live.tenant.id)) {
+      return new Set(subordinatePayrollCards(workspace.branchPayrollCards({ includeDismissed: true }),
+        members, branchId, live.user.id).map(({ employeeId }) => employeeId));
+    }
+    function presentOrder(workspace, order, live = requireContext().context) {
+      if (live.role === 'manager') return scopedOrderPayroll(order, payrollEmployeeIds(workspace, live));
+      if (live.role === 'administrator') return withoutOrderPayroll(order);
+      if (live.role === 'owner') return order;
+      return order.enterprise === 'service' ? withoutOrderPayroll(order, financialField) : withoutWashCompensation(order);
+    }
+    function seniorPayrollAccess(workspace, live = requireContext().context) {
+      if (live.role !== 'manager') return null;
+      const members = identity.members(live.tenant.id);
+      const eligible = payrollEmployeeIds(workspace, live, members);
+      return new Set(members.map((member) => member.employeeLinks[branchId])
+        .filter((employeeId) => employeeId && !eligible.has(employeeId)));
+    }
     const workspaceManagerIds = (live = requireContext().context) => new Set(identity.members(live.tenant.id)
       .filter((member) => member.role === 'manager' && member.status === 'active' && member.branchIds.includes(branchId))
       .map((member) => member.employeeLinks[branchId]).filter(Boolean));
-    function branchMotivationAccess() {
+    function branchMotivationAccess(workspace) {
       const { context: live, access } = requireContext();
       const administrator = live.role === 'administrator';
-      const protectedIds = new Set(identity.seniorPayrollEmployeeIds(live.tenant.id, branchId));
+      const protectedIds = seniorPayrollAccess(workspace, live) ?? new Set(identity.seniorPayrollEmployeeIds(live.tenant.id, branchId));
       if (administrator) {
         for (const member of identity.members(live.tenant.id)) {
           if (member.role === 'administrator' && member.employeeLinks[branchId]) protectedIds.add(member.employeeLinks[branchId]);
@@ -994,17 +1110,17 @@ export function createPlatformRouter({
       }
       return { administrator, protectedIds, canWrite: access.canWrite, ownEmployeeId: live.employeeLinks[branchId] ?? null };
     }
-    const requireServiceSession = () => {
+    function requireServiceSession() {
       const live = requireContext().context;
       const session = identity.session(request, 'tenant', { includeFingerprint: true });
       if (!session) throw new RequestError(401, 'Войдите в сервис.');
       const editScope = `${branchId}:${live.user.id}:${session.sessionFingerprint}:`;
       return { account: live.user, editScope, expires: Date.parse(session.expiresAt),
         canCoordinateServiceShift: live.role !== 'receptionist',
-        canEditClosedOrders: allowed(privileged, live.role), canUseMessenger: allowed(messengerRoles, live.role),
+        canEditClosedOrders: allowed(branchOperationsRoles, live.role), canUseMessenger: allowed(messengerRoles, live.role),
         canManageMessengers: allowed(privileged, live.role), canUseTelephony: allowed(messengerRoles, live.role),
         canManageTelephony: allowed(privileged, live.role) };
-    };
+    }
     async function confirmOrderPassword(session, password) {
       if (!(await identity.verifyPassword(session.account.id, password, request))) {
         throw new RequestError(403, 'Проверьте пароль вашей учётной записи.');
@@ -1021,21 +1137,27 @@ export function createPlatformRouter({
       demoDetailing,
       messengerChannels: messengerIntegrations.map(integration => integration.forScope({ tenantId: context.tenant.id, branchId: branch.id })),
       demoPayments: hasSandboxPayments ? {
-        canView: allowed(privileged, context.role),
+        canView: allowed(branchOperationsRoles, context.role),
         canConfigure: context.role === 'owner',
         recoveryOnly: production,
         authorize(configure) {
           const { context: live, branch: current } = requireContext();
           if (!isDemoPaymentBranch(live.tenant, current)) return missing();
-          requireRole(configure ? ['owner'] : privileged, live.role);
+          requireRole(configure ? ['owner'] : branchOperationsRoles, live.role);
           return requireServiceSession();
         },
       } : undefined,
       requireServiceSession,
-      seniorPayrollAccess,
+      seniorPayrollAccess: () => seniorPayrollAccess(workspace),
       workspaceManagerIds,
       isWorkspaceManager: (employeeId) => workspaceManagerIds().has(employeeId),
-      branchMotivationAccess: branchStaffMotivation ? branchMotivationAccess : undefined,
+      verifyBranchPayrollEmployee(employeeId) {
+        const live = requireContext().context;
+        if (employeeId && live.role === 'manager' && !payrollEmployeeIds(workspace, live).has(employeeId)) {
+          throw new RequestError(403, 'У вас нет доступа к кадровым данным этого сотрудника.');
+        }
+      },
+      branchMotivationAccess: branchStaffMotivation ? () => branchMotivationAccess(workspace) : undefined,
       limitMessengerAction: (action) => requestLimits.check(action, { user: context.user.id, branch: branch.id, company: context.tenant.id }),
       limitTelephonyAction: () => requestLimits.check('exolve_settings', { user: context.user.id, branch: branch.id, company: context.tenant.id }),
       limitTelephonyCall: () => requestLimits.check('telephony_outbound', { user: context.user.id, branch: branch.id, company: context.tenant.id }),
@@ -1043,7 +1165,7 @@ export function createPlatformRouter({
         const { context: live } = requireContext();
         return identity.members(live.tenant.id)
           .filter(({ status, role, branchIds }) => status === 'active' && allowed(messengerRoles, role) &&
-            (role === 'owner' || branchIds.includes(branchId)) && (role !== 'receptionist' || branch.enterprise !== 'wash'))
+            (role === 'owner' || branchIds.includes(branchId)))
           .map(({ id, name, email }) => ({ id, name: name || email }));
       },
       exolveLive: exolveLive?.forScope(branch.tenantId, branch.id),
@@ -1056,31 +1178,46 @@ export function createPlatformRouter({
       },
       get employeeId() { return requireContext().context.employeeLinks[branchId]; },
       get canViewFinancials() { return mayViewFinancials(); },
+      get canViewPayroll() { return mayViewPayroll(); },
       notificationExtras: () => {
         const { context: live } = requireContext();
         return branchNoticeExtras(live, branch.enterprise === 'wash');
       },
-      presentOrder(order) {
-        if (mayViewFinancials()) return order;
-        return order.enterprise === 'service' || isBranchAdministrator() ? withoutFinancialFields(order) : withoutWashCompensation(order);
+      presentOrder: (order) => presentOrder(workspace, order),
+      presentOrderHistory(history) {
+        return requireContext().context.role === 'owner' ? history : withoutFinancialFields(history, payrollField);
       },
       presentDrafts(drafts) {
-        return mayViewFinancials() ? drafts : drafts.map((draft) => ({ ...draft, form: withoutFinancialFields(draft.form) }));
+        const live = requireContext().context;
+        if (live.role === 'owner') return drafts;
+        if (live.role === 'manager') {
+          const eligible = payrollEmployeeIds(workspace, live);
+          return drafts.map((draft) => ({ ...draft, form: scopedOrderPayroll(draft.form, eligible) }));
+        }
+        return drafts.map((draft) => ({
+          ...draft, form: withoutOrderPayroll(draft.form, live.role === 'administrator' ? payrollField : financialField),
+        }));
+      },
+      presentEmployee(record) {
+        const live = requireContext().context;
+        return live.role === 'manager' && !payrollEmployeeIds(workspace, live).has(record.id)
+          ? withoutFinancialFields(record, payrollField) : record;
       },
       checkWrite(pathname, method, input) {
         const { context: live } = requireContext();
         if (pathname === '/api/orders' && input.inspectionHandoff === true) requireRole(inspectionHandoffRoles, live.role);
         const editingClosed = method === 'PATCH' && pathname.startsWith('/api/orders/') && input.editToken;
-        if (pathname === '/api/expenses' || editingClosed) requireRole(privileged, live.role);
+        if (pathname === '/api/expenses' || editingClosed) requireRole(branchOperationsRoles, live.role);
         if (live.role === 'receptionist' && input.enterprise === 'wash') {
           throw new RequestError(403, 'Приёмщику доступен автосервис.');
         }
-        if (live.role === 'administrator' || (input.enterprise === 'service' && !allowed(privileged, live.role))) {
-          if (orderMoneyRoute.test(pathname) || input.payment != null) requireRole(privileged, live.role);
+        if (!allowed(privileged, live.role)) {
+          if (orderMoneyRoute.test(pathname) || input.payment != null) requireRole(branchOperationsRoles, live.role);
+          const hiddenFields = live.role === 'administrator' ? payrollField : financialField;
           for (const key of Object.keys(input)) {
-            if (financialField.test(key)) delete input[key];
+            if (hiddenFields.test(key)) delete input[key];
           }
-          if (Array.isArray(input.items)) input.items = withoutFinancialFields(input.items);
+          if (Array.isArray(input.items)) input.items = withoutFinancialFields(input.items, hiddenFields);
         }
       },
       async authorizeOrderEdit(session, order, password) {
@@ -1088,34 +1225,74 @@ export function createPlatformRouter({
       },
       presentState(state) {
         const { context: live } = requireContext();
+        const members = identity.members(live.tenant.id);
+        const linkedAccounts = new Set(members
+          .filter((member) => member.status === 'active' && inspectionHandoffRoles.includes(member.role))
+          .map((member) => member.employeeLinks[branchId]).filter(Boolean));
+        if (linkedAccounts.size) state.employees = state.employees.map((employee) => linkedAccounts.has(employee.id)
+          ? { ...employee, workforceAccount: true } : employee);
         if (!allowed(privileged, live.role)) {
+          if (live.role === 'administrator') {
+            if (state.enterprise === 'wash') state.payrollTotalsByDay = payrollTotalsByDay(state);
+            state.employeeShifts = [];
+            state.staffGroups = [];
+            state.employeePayouts = [];
+            state.employeeMotivationAccruals = [];
+            state.employees = withoutFinancialFields(state.employees, payrollField);
+            state.orders = state.orders.map((order) => presentOrder(workspace, order, live));
+            if (state.washCheckoutSettings) state.washCheckoutSettings = withoutFinancialFields(state.washCheckoutSettings, payrollField);
+            return state;
+          }
           state.expenses = [];
-          if (state.inventory) state.inventory.supplierReturns = [];
+          if (live.role === 'receptionist') {
+            delete state.branchPlugins;
+            delete state.inventory;
+            const assignedEmployees = new Set(state.orders.flatMap(({ employeeId, detailPerformers, items }) => [
+              employeeId, ...(detailPerformers ?? []).map((member) => member.employeeId), ...(items ?? []).map((item) => item.employeeId),
+            ]));
+            state.employees = state.employees.filter(({ id }) => assignedEmployees.has(id));
+          } else if (state.inventory) state.inventory.supplierReturns = [];
           state.employeeShifts = [];
-          state.employees = state.employees.map(({ id, name, position, dismissed }) => ({ id, name, position, dismissed }));
+          state.employees = state.employees.map(({ id, name, position, dismissed, workforceAccount }) => ({
+            id, name, position, dismissed, ...(workforceAccount && { workforceAccount }),
+          }));
           state.staffGroups = [];
           state.employeePayouts = [];
           state.employeeMotivationAccruals = [];
-          if (isBranchAdministrator()) {
-            if (state.washCheckoutSettings) delete state.washCheckoutSettings.payment;
-            return withoutFinancialFields(state);
-          }
+          state.orders = state.orders.map((order) => presentOrder(workspace, order, live));
           if (state.enterprise === 'service') return withoutFinancialFields(state);
-          state.orders = state.orders.map(withoutWashCompensation);
         }
-        const seniorIds = seniorPayrollAccess(live);
+        const restrictSenior = live.role === 'manager';
         const workspaceManagers = allowed(privileged, live.role) ? workspaceManagerIds(live) : new Set();
-        if (seniorIds || workspaceManagers.size) {
+        if (restrictSenior || workspaceManagers.size) {
           const protectedSchemes = new Set();
-          if (seniorIds) state.canManageSeniorPayroll = false;
+          if (restrictSenior) state.canManageSeniorPayroll = false;
+          const eligible = restrictSenior && payrollEmployeeIds(workspace, live, members);
+          const visibleSchemes = new Set();
           state.employees = state.employees.map((employee) => {
             const workspaceManaged = workspaceManagers.has(employee.id);
-            if (!workspaceManaged && !(seniorIds && (seniorIds.has(employee.id) || isSeniorPayrollPosition(employee.position)))) return employee;
+            if (!workspaceManaged && (!eligible || eligible.has(employee.id))) {
+              if (employee.motivationId) visibleSchemes.add(employee.motivationId);
+              return employee;
+            }
             if (employee.motivationId) protectedSchemes.add(employee.motivationId);
-            return { ...employee, payrollRestricted: true, ...(workspaceManaged && { workspaceManaged }) };
+            const record = eligible ? withoutFinancialFields(employee, payrollField) : employee;
+            return { ...record, payrollRestricted: true, ...(workspaceManaged && { workspaceManaged }) };
           });
+          if (eligible) {
+            const visible = ({ employeeId }) => eligible.has(employeeId);
+            if (state.enterprise === 'wash') state.payrollTotalsByDay = payrollTotalsByDay(state);
+            state.orders = state.orders.map((order) => scopedOrderPayroll(order, eligible));
+            state.employeePayouts = state.employeePayouts.filter(visible);
+            state.employeeMotivationAccruals = state.employeeMotivationAccruals.filter(visible);
+            state.employeePayrollBalances = state.employeePayrollBalances?.filter(visible);
+            if (state.employeeShifts) state.employeeShifts = state.employeeShifts.filter(visible);
+          }
           state.staffGroups = state.staffGroups.map((group) => group.kind === 'motivation' && protectedSchemes.has(group.id)
-            ? { ...group, payrollRestricted: true } : group);
+            ? eligible && !visibleSchemes.has(group.id)
+              ? { id: group.id, kind: group.kind, name: group.name, rules: [], compensation: null, payrollRestricted: true }
+              : { ...group, payrollRestricted: true }
+            : group);
         }
         return state;
       },
@@ -1137,6 +1314,93 @@ export function createPlatformRouter({
     if (tail === 'team-roster' && isGet(method)) {
       requireRole(memberEditors, context.role);
       return sendJson(response, 200, await workspaces.roster(company.id));
+    }
+    if (tail === 'staff-payroll' && context.role === 'manager') {
+      if (!['GET', 'POST'].includes(method)) return methodError();
+      const read = isGet(method);
+      function subordinateContext() {
+        const live = currentTenant(request, slug);
+        requireRole(['manager'], live.role);
+        const access = billing.access(live.tenant.id);
+        if (live.tenant.status !== 'active' || !access.canRead || !read && !access.canWrite) {
+          throw new RequestError(403, 'Выплаты сотрудникам недоступны. Проверьте подписку.');
+        }
+        return { live, canRecord: access.canWrite };
+      }
+      function subordinateCards(live, workspace, branchId) {
+        return subordinatePayrollCards(workspace.branchPayrollCards(), identity.members(live.tenant.id), branchId, live.user.id);
+      }
+      if (read) {
+        const { live } = subordinateContext();
+        const branchIds = assignedPayrollBranches(workspaces, live);
+        const { selectedBranches } = reportBranchScope(workspaces, live.tenant.id, url.searchParams, branchIds);
+        const now = new Date().toISOString();
+        const byBranch = new Map();
+        for (const { id, name } of selectedBranches) {
+          const current = subordinateContext().live;
+          const branch = workspaces.forUser(current.tenant.id, id, current);
+          const result = await workspaces.withWorkspace(branch, (workspace) => {
+            const cards = workspace.branchPayrollCards();
+            const authorized = subordinateContext().live;
+            workspaces.forUser(authorized.tenant.id, id, authorized);
+            const allowed = subordinatePayrollCards(cards, identity.members(authorized.tenant.id), id, authorized.user.id);
+            return { cards, balances: workspace.teamPayrollBalances(allowed.map(({ employeeId }) => employeeId), now) };
+          });
+          byBranch.set(id, { name, ...result });
+        }
+        const { live: latest, canRecord } = subordinateContext();
+        const latestBranches = assignedPayrollBranches(workspaces, latest);
+        const members = identity.members(latest.tenant.id);
+        const employees = new Map();
+        for (const [branchId, { name, cards, balances }] of byBranch) {
+          if (!latestBranches.has(branchId)) continue;
+          const byEmployee = new Map(balances.map((balance) => [balance.employeeId, balance]));
+          for (const card of subordinatePayrollCards(cards, members, branchId, latest.user.id)) {
+            const { employeeId, ...details } = card;
+            const balance = byEmployee.get(employeeId);
+            if (!balance) continue;
+            if (!employees.has(card.employeeKey)) employees.set(card.employeeKey, { ...details, branches: [] });
+            employees.get(card.employeeKey).branches.push({ branchId, branchName: name, status: 'active', ...balance });
+          }
+        }
+        for (const member of members) {
+          if (!supervisesPayrollMember(latest, member)) continue;
+          const employeeKey = `member:${member.id}`;
+          const absent = member.branchIds.filter((branchId) => latestBranches.has(branchId) && byBranch.has(branchId) &&
+            !employees.get(employeeKey)?.branches.some((branch) => branch.branchId === branchId));
+          if (!absent.length) continue;
+          if (!employees.has(employeeKey)) employees.set(employeeKey, {
+            employeeKey, memberId: member.id, name: member.name, role: member.role, email: member.email,
+            branches: [],
+          });
+          for (const branchId of absent) {
+            employees.get(employeeKey).branches.push({ branchId, branchName: byBranch.get(branchId).name, status: 'active',
+              employeeId: null, accruedKopecks: 0, paidKopecks: 0, amountKopecks: 0 });
+          }
+        }
+        return sendJson(response, 200, { canRecord, managers: [...employees.values()] });
+      }
+      const input = await requestBody(request, 2048);
+      const { memberId, employeeKey, branchId, employeeId, expectedKopecks, amountKopecks, requestId } = input;
+      if (Object.keys(input).some((key) => !['memberId', 'employeeKey', 'branchId', 'employeeId', 'expectedKopecks', 'amountKopecks', 'requestId'].includes(key)) ||
+          ![branchId, employeeId, requestId].every((id) => typeof id === 'string' && workspacePayrollId.test(id)) ||
+          typeof employeeKey !== 'string' || employeeKey.length > 206) {
+        throw new RequestError(400, 'Проверьте сотрудника, филиал и сумму выплаты.');
+      }
+      const { live } = subordinateContext();
+      const branch = workspaces.forUser(live.tenant.id, branchId, live);
+      const record = await workspaces.withWorkspace(branch, (workspace) =>
+        workspace.settleTeamPayroll({ employeeId, expectedKopecks, amountKopecks, requestId },
+          { id: live.user.id, name: live.user.name }, () => {
+            const latest = subordinateContext().live;
+            workspaces.forUser(latest.tenant.id, branchId, latest);
+            const card = subordinateCards(latest, workspace, branchId)
+              .find((entry) => entry.employeeId === employeeId && entry.employeeKey === employeeKey);
+            if (!card || (memberId !== undefined && memberId !== card.memberId)) {
+              throw new RequestError(404, 'Карточка сотрудника в доступном филиале не найдена.');
+            }
+          }));
+      return sendJson(response, 201, record);
     }
     if (tail === 'staff-payroll') {
       requireRole(memberEditors, context.role);
@@ -1222,7 +1486,7 @@ export function createPlatformRouter({
       return sendJson(response, 201, record);
     }
     if (tail === 'staff-schedule') {
-      requireRole(memberEditors, context.role);
+      requireRole(privileged, context.role);
       if (!['GET', 'POST'].includes(method)) return methodError();
       const readId = (value) => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
       const now = new Date();
@@ -1261,68 +1525,101 @@ export function createPlatformRouter({
         }
       }
 
-      const authorizeLink = () => {
+      const authorizeLink = (workspace) => {
         const live = currentTenant(request, slug);
-        requireRole(memberEditors, live.role);
+        requireRole(privileged, live.role);
         const access = billing.access(live.tenant.id);
         if (live.tenant.status !== 'active' || (read ? !access.canRead : !access.canWrite)) {
-          throw new RequestError(403, 'График управляющего недоступен. Проверьте подписку.');
+          throw new RequestError(403, 'График сотрудника недоступен. Проверьте подписку.');
         }
         const branch = workspaces.forUser(live.tenant.id, branchId, live);
-        const members = identity.members(live.tenant.id).filter(({ status }) => status === 'active');
-        const member = members.find(({ id, role }) => id === memberId && role === 'manager');
+        const members = identity.members(live.tenant.id);
+        const member = members.find(({ id }) => id === memberId);
         const cardId = member?.employeeLinks[branchId];
-        if (!cardId || !member.branchIds.includes(branchId) || (!read && cardId !== employeeId)) {
-          throw new RequestError(404, 'Действующий управляющий не связан с этой карточкой в филиале.');
+        if (!supervisesPayrollMember(live, member) || !cardId || !member.branchIds.includes(branchId) || (!read && cardId !== employeeId)) {
+          throw new RequestError(404, 'Доступный сотрудник не связан с этой карточкой в филиале.');
         }
-        if (members.some((other) => other.id !== memberId && other.branchIds.includes(branchId) && other.employeeLinks[branchId] === cardId)) {
+        if (members.some((other) => other.id !== memberId && other.employeeLinks[branchId] === cardId)) {
           throw new RequestError(409, 'Карточка связана с несколькими сотрудниками команды. Уточните связь перед изменением графика.',
             'STAFF_MOTIVATION_LINK_CONFLICT');
+        }
+        if (workspace && live.role === 'manager' && !subordinatePayrollCards(workspace.branchPayrollCards(), members, branchId, live.user.id)
+          .some((card) => card.employeeId === cardId && card.memberId === memberId)) {
+          throw new RequestError(404, 'Доступный сотрудник не связан с этой карточкой в филиале.');
         }
         return { branch, cardId, canWrite: access.canWrite };
       };
       const { branch } = authorizeLink();
       const actor = { id: context.user.id, name: context.user.name };
       const schedule = await workspaces.withWorkspace(branch, (workspace) => {
-        const { cardId, canWrite } = authorizeLink();
-        const result = read ? workspace.teamSchedule(cardId, range, now) : workspace.postTeamSchedule(input, range, actor, authorizeLink);
+        const { cardId, canWrite } = authorizeLink(workspace);
+        const result = read ? workspace.teamSchedule(cardId, range, now)
+          : workspace.postTeamSchedule(input, range, actor, () => authorizeLink(workspace));
         return { ...result, canWrite };
       });
       return sendJson(response, 200, schedule);
     }
     if (tail === 'staff-motivation') {
-      requireRole(memberEditors, context.role);
+      requireRole(privileged, context.role);
       if (!['GET', 'PATCH', 'POST'].includes(method)) return methodError();
       const readId = (value) => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
       const nullableId = (value) => value === null || readId(value);
-      const editable = (member) => member.role === 'manager';
       const sharedLink = (members, member, branchId, employeeId) => members.some((other) =>
-        other.id !== member.id && other.status === 'active' && other.branchIds.includes(branchId) && other.employeeLinks[branchId] === employeeId);
+        other.id !== member.id && other.employeeLinks[branchId] === employeeId);
       function staffMember(memberId) {
         const live = currentTenant(request, slug);
-        requireRole(memberEditors, live.role);
+        requireRole(privileged, live.role);
         const access = billing.access(live.tenant.id);
         if (live.tenant.status !== 'active' || (isGet(method) ? !access.canRead : !access.canWrite)) {
           throw new RequestError(403, 'Мотивация сотрудников недоступна. Проверьте подписку.');
         }
         const members = identity.members(live.tenant.id);
         const member = members.find(({ id, status }) => id === memberId && status === 'active');
-        if (!member) throw new RequestError(404, 'Действующий сотрудник компании не найден.');
+        if (!member) throw new RequestError(404, 'Доступный сотрудник компании не найден.');
+        if (!(isGet(method) && live.role === 'owner') && !supervisesPayrollMember(live, member)) {
+          throw new RequestError(403, 'У вас нет доступа к мотивации этого сотрудника.');
+        }
         return { live, member, members, canWrite: access.canWrite };
+      }
+      function presentMemberMotivation(workspace, record, { live, members, member }, branchId) {
+        if (!record || live.role === 'owner') return record;
+        const cards = workspace.branchPayrollCards({ includeDismissed: true });
+        const eligible = subordinatePayrollCards(cards, members, branchId, live.user.id);
+        if (!eligible.some((card) => card.employeeId === record.employeeId && card.memberId === member.id)) return null;
+        const visibleEmployeeIds = new Set(eligible.map(({ employeeId }) => employeeId));
+        const visibleAssignments = new Map();
+        const restricted = new Set();
+        for (const { id, motivationId } of cards) {
+          if (!motivationId || id === record.employeeId) continue;
+          if (visibleEmployeeIds.has(id)) visibleAssignments.set(motivationId, (visibleAssignments.get(motivationId) ?? 0) + 1);
+          else restricted.add(motivationId);
+        }
+        return { ...record, schemes: record.schemes.filter(({ id }) => !restricted.has(id) || id === record.motivationId)
+          .map((scheme) => ({ ...scheme, usedByOthers: visibleAssignments.get(scheme.id) ?? 0 })) };
       }
       if (isGet(method)) {
         const [memberId, extraId] = url.searchParams.getAll('memberId');
         if (!readId(memberId) || extraId !== undefined) throw new RequestError(400, 'Выберите сотрудника компании.');
-        const { member, members, canWrite } = staffMember(memberId);
+        const { live, member } = staffMember(memberId);
         const linked = workspaces.branches(company.id).filter((branch) => branch.status === 'active' &&
+          (live.role === 'owner' || live.branchIds.includes(branch.id)) &&
           member.branchIds.includes(branch.id) && Object.hasOwn(member.employeeLinks, branch.id));
         const records = await Promise.all(linked.map((branch) => workspaces.withWorkspace(branch, (workspace) => {
-          const employeeId = member.employeeLinks[branch.id];
-          const record = workspace.memberMotivation(employeeId);
-          const canAssign = canWrite && editable(member) && !sharedLink(members, member, branch.id, employeeId);
+          const current = staffMember(memberId);
+          workspaces.forUser(current.live.tenant.id, branch.id, current.live);
+          const employeeId = current.member.employeeLinks[branch.id];
+          if (!employeeId) return null;
+          const conflict = sharedLink(current.members, current.member, branch.id, employeeId);
+          if (conflict && current.live.role === 'manager') return null;
+          const record = presentMemberMotivation(workspace, workspace.memberMotivation(employeeId), current, branch.id);
+          const canAssign = !conflict && current.canWrite && supervisesPayrollMember(current.live, current.member);
           return record && { branchId: branch.id, enterprise: branch.enterprise, canAssign, canEdit: canAssign, ...record };
         })));
-        return sendJson(response, 200, { branches: records.filter(Boolean) });
+        const latest = staffMember(memberId);
+        return sendJson(response, 200, { branches: records.filter((record) => record &&
+          (latest.live.role === 'owner' || latest.live.branchIds.includes(record.branchId)) &&
+          latest.member.branchIds.includes(record.branchId) && latest.member.employeeLinks[record.branchId] === record.employeeId &&
+          (latest.live.role === 'owner' || !sharedLink(latest.members, latest.member, record.branchId, record.employeeId))) });
       }
       const savingScheme = method === 'POST';
       const input = await requestBody(request, savingScheme ? 32 * 1024 : 2048);
@@ -1336,28 +1633,36 @@ export function createPlatformRouter({
             (Object.hasOwn(input, 'rules') && !Array.isArray(input.rules))))) {
         throw new RequestError(400, 'Проверьте сотрудника, филиал и программу мотивации.');
       }
-      const linkedBranch = () => {
-        const { live, member, members } = staffMember(memberId);
+      const linkedBranch = (workspace) => {
+        const current = staffMember(memberId);
+        const { live, member, members } = current;
         const branch = workspaces.forUser(live.tenant.id, branchId, live);
         if (!member.branchIds.includes(branch.id) || member.employeeLinks[branch.id] !== employeeId) {
           throw new RequestError(404, 'Карточка сотрудника не связана с этой учётной записью в филиале.');
-        }
-        if (!editable(member)) {
-          throw new RequestError(403, 'В рабочем пространстве владелец настраивает мотивацию управляющего.');
         }
         if (sharedLink(members, member, branch.id, employeeId)) {
           throw new RequestError(409, 'Карточка связана с несколькими сотрудниками команды. Уточните связь перед изменением мотивации.',
             'STAFF_MOTIVATION_LINK_CONFLICT');
         }
-        return { branch, canEdit: editable(member) };
+        if (workspace && live.role === 'manager') {
+          const record = presentMemberMotivation(workspace, workspace.memberMotivation(employeeId), current, branchId);
+          if (!record) throw new RequestError(404, 'Доступный сотрудник не связан с этой карточкой в филиале.');
+          if (!savingScheme && motivationId !== null && !record.schemes.some(({ id }) => id === motivationId)) {
+            throw new RequestError(400, 'Выберите доступную мотивацию филиала.');
+          }
+        }
+        return { branch };
       };
-      const { branch, canEdit } = linkedBranch();
+      const { branch } = linkedBranch();
       const actor = { id: context.user.id, name: context.user.name };
-      const result = await workspaces.withWorkspace(branch, (workspace) => savingScheme
-        ? workspace.saveMemberMotivationScheme(input, actor, linkedBranch)
-        : workspace.saveMemberMotivation(employeeId, motivationId, expectedMotivationId, actor, linkedBranch));
+      const result = await workspaces.withWorkspace(branch, (workspace) => {
+        const authorize = () => linkedBranch(workspace);
+        const record = savingScheme ? workspace.saveMemberMotivationScheme(input, actor, authorize)
+          : workspace.saveMemberMotivation(employeeId, motivationId, expectedMotivationId, actor, authorize);
+        return presentMemberMotivation(workspace, record, staffMember(memberId), branchId);
+      });
       return sendJson(response, savingScheme && (schemeId === null || result.copied) ? 201 : 200,
-        { branchId, enterprise: branch.enterprise, canAssign: true, canEdit, ...result });
+        { branchId, enterprise: branch.enterprise, canAssign: true, canEdit: true, ...result });
     }
     if (tail === 'notifications/stream' && isGet(method)) {
       return sendNotificationStream(response, () => companyNotificationFeed(tenantNotificationExtras(currentTenant(request, slug))));
@@ -1398,26 +1703,70 @@ export function createPlatformRouter({
         return readOwnerWashPayoutRevision(workspaces, live.tenant.id, allowed);
       }, { event: 'payroll', intervalMs: 5_000 });
     }
+    if (tail === 'finance/personal') {
+      if (!isGet(method)) return methodError();
+      const personalContext = () => {
+        const live = currentTenant(request, slug);
+        requireRole(personalPayrollRoles, live.role);
+        if (live.tenant.status !== 'active' || !billing.access(live.tenant.id).canRead) {
+          throw new RequestError(403, 'Личные финансы недоступны. Проверьте подписку.');
+        }
+        return live;
+      };
+      const query = new URLSearchParams(url.searchParams);
+      const [kind = 'accruals', extra] = query.getAll('kind');
+      if (extra !== undefined || !['accruals', 'payouts'].includes(kind) || query.has('employee')) {
+        throw new RequestError(400, 'Выберите начисления или выплаты.');
+      }
+      const live = personalContext();
+      const initialScope = personalPayrollScope(workspaces, live, identity.members(live.tenant.id));
+      const { selectedBranches } = reportBranchScope(workspaces, live.tenant.id, query, initialScope.branchIds);
+      const now = new Date();
+      reportRange(query, now);
+      reportPagination(query);
+      const balances = [];
+      for (const { id, path } of selectedBranches) {
+        const employeeId = initialScope.employeeIdsByBranch.get(id)?.values().next().value;
+        if (!path || !employeeId) continue;
+        const current = personalContext();
+        const branch = workspaces.forUser(current.tenant.id, id, current);
+        const rows = await workspaces.withWorkspace(branch, (workspace) => {
+          const current = personalContext();
+          const scope = personalPayrollScope(workspaces, current, identity.members(current.tenant.id));
+          return scope.employeeIdsByBranch.get(id)?.has(employeeId) ? workspace.teamPayrollBalances([employeeId], now.toISOString()) : [];
+        });
+        if (rows[0]) balances.push({ branchId: id, ...rows[0] });
+      }
+      const latest = personalContext();
+      const members = identity.members(latest.tenant.id);
+      const scope = personalPayrollScope(workspaces, latest, members);
+      query.set('employee', `member:${latest.user.id}`);
+      const report = kind === 'accruals' ? readOwnerAccrualJournal : readOwnerPayoutJournal;
+      const result = report(workspaces, latest.tenant.id, query, now, members, scope);
+      const balance = { accruedKopecks: 0, paidKopecks: 0, amountKopecks: 0 };
+      for (const { branchId, employeeId, ...row } of balances) {
+        if (!scope.employeeIdsByBranch.get(branchId)?.has(employeeId)) continue;
+        for (const key of Object.keys(balance)) balance[key] += row[key];
+      }
+      return sendJson(response, 200, { ...result, kind, balance });
+    }
     const branchReport = financeBranchReports.get(tail);
     if (tail === 'finance' || tail === 'finance/payouts' || tail === 'finance/accruals' || tail === 'finance/expenses' || branchReport) {
       if (!isGet(method)) return methodError();
-      const managerSummary = tail === 'finance' && context.role === 'manager';
-      requireRole(tail === 'finance' ? ['owner', 'manager'] : ['owner'], context.role);
+      requireRole(privileged, context.role);
       if (company.status !== 'active' || !billing.access(company.id).canRead) {
         throw new RequestError(403, 'Финансовая сводка компании недоступна.');
       }
-      if (managerSummary) {
-        const branches = new Set(workspaces.branches(company.id)
-          .filter((branch) => branch.status === 'active' && context.branchIds.includes(branch.id))
-          .map(({ id }) => id));
-        return sendJson(response, 200, readOwnerFinance(workspaces, company.id, url.searchParams, new Date(), [], branches));
-      }
-      if (branchReport) return sendJson(response, 200, branchReport(workspaces, company.id, url.searchParams));
+      const branches = context.role === 'manager' ? assignedPayrollBranches(workspaces, context) : undefined;
+      if (branchReport) return sendJson(response, 200, branchReport(workspaces, company.id, url.searchParams, { branchIds: branches }));
+      const members = identity.members(company.id);
+      const scope = branches && subordinatePayrollScope(workspaces, context, members, url.searchParams, branches);
+      if (tail === 'finance') return sendJson(response, 200, readOwnerFinance(workspaces, company.id, url.searchParams, new Date(),
+        scope ? [] : members, branches, scope?.employeeIdsByBranch));
       const memberReports = {
         'finance/payouts': readOwnerPayoutJournal, 'finance/accruals': readOwnerAccrualJournal, 'finance/expenses': readOwnerExpenseJournal,
       };
-      const report = memberReports[tail] ?? readOwnerFinance;
-      return sendJson(response, 200, report(workspaces, company.id, url.searchParams, new Date(), identity.members(company.id)));
+      return sendJson(response, 200, memberReports[tail](workspaces, company.id, url.searchParams, new Date(), members, scope));
     }
     if (tail === 'billing' && isGet(method)) {
       requireRole(payers, context.role);

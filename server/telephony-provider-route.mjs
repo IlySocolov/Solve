@@ -279,6 +279,7 @@ export function createTelephonyProviderRoute(db, databasePath, branchEnterprise,
         throw new RequestError(403, 'Настройки телефонии доступны владельцу или управляющему.');
       }
       if (!management && authContext.tenant && !current.canUseTelephony) throw new RequestError(403, 'Нет доступа к телефонии.');
+      if (management) return authContext.branchPlugins?.requireEnabled('telephony');
       return authContext.branchPlugins?.requireAvailable('telephony');
     }
     authorize();

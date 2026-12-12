@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import Hero from '../components/Hero.jsx'
 import CrmLoading from '../components/CrmLoading.jsx'
 import CrmSelect from '../components/CrmSelect.jsx'
 import DateField from '../components/DateField.jsx'
 import Icon from '../components/Icon.jsx'
+import { DashboardStatusControl } from './DashboardStatusControl.jsx'
 import { crmApiPath, moscowDate, plateKey, shortDate, STATUS } from './data.js'
 import { clientIdentifierIndex, phoneKey } from './orderClientIndex.js'
 import { digitsOf } from './orderPhone.js'
@@ -22,7 +23,6 @@ const callStatuses = {
   missed: 'Пропущен',
   declined: 'Отклонён',
   'no-answer': 'Без ответа',
-  processed: 'Обработан',
 }
 
 function currentCallDialog() {
@@ -66,6 +66,14 @@ function clientLabel(client) {
   return [callerName(client), client.vehicle, client.plate].filter(Boolean).join(' · ')
 }
 
+function dashboardCallItem(call, client) {
+  const phone = formatStoredPhone(call.phone)
+  const title = client?.name?.trim() || phone || 'Звонок'
+  const direction = call.direction === 'outgoing' ? 'Исходящий звонок' : 'Входящий звонок'
+  return { source: 'telephony', itemId: call.id, provider: call.source, title,
+    detail: [title !== phone && phone, direction, call.providerLabel].filter(Boolean).join(' · '), sourceCreatedAt: call.createdAt }
+}
+
 function relatedOrders(orders, client) {
   if (!client) return noRecords
   const plate = plateKey(client.plate ?? '')
@@ -81,17 +89,14 @@ function relatedOrders(orders, client) {
     .slice(0, 4)
 }
 
-function isProcessedCall(call) {
-  return Boolean(call.processedAt || call.status === 'processed')
-}
-
 function isOutstandingMissedCall(call) {
   return call.direction === 'incoming' && call.status === 'missed' && !call.calledBackAt
 }
 
 function CallStatus({ call }) {
   if (call.calledBackAt) return <span className="crm-badge amber">Перезвонили</span>
-  const label = call.direction === 'outgoing' && call.status === 'answered' ? 'Ответили' : callStatuses[call.status] ?? 'Нет статуса'
+  const label = call.direction === 'outgoing' && call.status === 'answered' ? 'Ответили' : callStatuses[call.status]
+  if (!label) return null
   const tone = isOutstandingMissedCall(call) ? 'red' : call.status === 'answered' ? 'green' : 'neutral'
   return <span className={`crm-badge ${tone}`}>{label}</span>
 }
@@ -202,11 +207,9 @@ const journalFilters = {
   incoming: { label: 'Входящие', empty: 'Входящих звонков за выбранный день нет.', matches: (call) => call.direction === 'incoming' },
   outgoing: { label: 'Исходящие', empty: 'Исходящих звонков за выбранный день нет.', matches: (call) => call.direction === 'outgoing' },
   missed: { label: 'Пропущенные', empty: 'За выбранный день нет пропущенных звонков, по которым нужно перезвонить.', matches: isOutstandingMissedCall },
-  processed: { label: 'Обработанные', empty: 'Обработанных звонков за выбранный день нет.', matches: isProcessedCall },
-  unprocessed: { label: 'Необработанные', empty: 'Необработанных звонков за выбранный день нет.', matches: (call) => !isProcessedCall(call) },
 }
 
-function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, day, onDayChange, canCall }) {
+function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, day, onDayChange, canCall, dashboard }) {
   return <section className="crm-panel crm-telephony-panel" aria-label="Журнал звонков">
     <div className="crm-telephony-panel-header">
       <h2>Журнал звонков</h2>
@@ -224,7 +227,6 @@ function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, 
         const displayPhone = formatStoredPhone(call.phone)
         const dialDigits = /^\+[\d\s().-]+$/.test(displayPhone.trim()) ? digitsOf(displayPhone) : ''
         const canDial = onDial && canCall?.(call) && /^[1-9]\d{6,14}$/.test(dialDigits)
-        const processed = isProcessedCall(call)
         return <li key={call.id}>
           <div className="crm-telephony-call-main">
             <div className="crm-telephony-call-number">
@@ -232,6 +234,7 @@ function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, 
                 aria-label={`${direction} звонок ${displayPhone}, ${time}`}>
                 {displayPhone}
               </button>
+              {dashboard && <DashboardStatusControl dashboard={dashboard} item={dashboardCallItem(call, client)} />}
               {canDial && <button type="button" className="crm-telephony-dial" onClick={() => onDial(call)} disabled={dialing}
                 aria-label={`Позвонить ${displayPhone}`} title={`Позвонить ${displayPhone}`}>
                 <Icon name="phone" size={17} />
@@ -244,16 +247,12 @@ function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, 
             <span className="crm-telephony-caption">{direction}</span>
           </div>
           <CallRecording call={call} />
-          <div className="crm-telephony-statuses">
-            <CallStatus call={call} />
-            {call.status !== 'processed' &&
-              <span className="crm-badge neutral">{processed ? 'Обработан' : 'Не обработан'}</span>}
-          </div>
+          <div className="crm-telephony-call-status"><CallStatus call={call} /></div>
           <div className="crm-telephony-actions">
             {canDial && isOutstandingMissedCall(call) && <button type="button" className="btn ghost" onClick={() => onDial(call)} disabled={dialing}>
               <Icon name="phone" size={16} />Перезвонить
             </button>}
-            {!processed && <button type="button" className="btn ghost" onClick={() => {
+            {onBook && !call.processedAt && <button type="button" className="btn ghost" onClick={() => {
               if (matches.length > 1) onOpenCall(call.id)
               else onBook(bookingFields(call.phone, client), call.id)
             }}>{matches.length > 1 ? 'Выбрать клиента' : 'Выбрать время'}</button>}
@@ -267,14 +266,32 @@ function CallList({ calls, clients, onBook, onOpenCall, onDial, dialing, empty, 
 export function ServiceTelephonyPage({
   calls = noRecords, clients = noRecords, day = moscowDate(), onDayChange,
   configured = false, syncError, loading, onOpenSettings, onOpenCall, onBook,
-  onDial, dialing, canCall, historyOnly = false, settingsHref = '#/service/settings-telephony',
+  onDial, dialing, canCall, historyOnly = false, settingsHref = '#/service/settings-telephony', dashboard, focusCall, onFocusCallHandled,
+  showDemoCalls = false,
 }) {
   const [filterId, setFilterId] = useState('all')
+  const requestedFocusDay = useRef(null)
+  const openedFocusCall = useRef(null)
   const filter = journalFilters[filterId]
-  const liveCalls = calls.filter(({ source }) => source !== 'demo')
-  const dayCalls = liveCalls.filter(({ createdAt }) => moscowDate(createdAt) === day)
+  const dayCalls = calls.filter(({ source, createdAt }) => (showDemoCalls || source !== 'demo') && moscowDate(createdAt) === day)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   const visibleCalls = filter.matches ? dayCalls.filter(filter.matches) : dayCalls
+  const focusedCall = focusCall && dayCalls.find(({ id }) => id === focusCall.id)
+
+  useEffect(() => {
+    if (!focusCall || openedFocusCall.current === focusCall.nonce) return
+    if (focusCall.day && focusCall.day !== day) {
+      if (requestedFocusDay.current !== focusCall.nonce) {
+        requestedFocusDay.current = focusCall.nonce
+        onDayChange?.(focusCall.day)
+      }
+      return
+    }
+    if (!focusedCall || !onOpenCall) return
+    openedFocusCall.current = focusCall.nonce
+    onOpenCall(focusedCall.id)
+    onFocusCallHandled?.(focusCall.nonce)
+  }, [day, focusCall, focusedCall, onDayChange, onFocusCallHandled, onOpenCall])
 
   return <>
     <Hero title={historyOnly ? 'История звонков' : 'Телефония'} actions={
@@ -289,6 +306,8 @@ export function ServiceTelephonyPage({
         <span>{syncError}</span>
       </p>}
       {loading && !dayCalls.length && !syncError && <CrmLoading label="Загрузка звонков" showLabel />}
+      {focusCall && (!focusCall.day || day === focusCall.day) && !focusedCall && !loading && !syncError &&
+        <p className="crm-panel crm-telephony-panel crm-telephony-caption" role="status">Звонок не найден в журнале за выбранный день.</p>}
       {!historyOnly && !configured && !loading && !syncError && <div className="crm-panel crm-telephony-panel crm-telephony-setup">
         <p className="crm-telephony-caption">Подключите телефонию, чтобы видеть звонки.</p>
         {onOpenSettings && <a href={settingsHref} className="btn ghost" onClick={(event) => {
@@ -297,15 +316,15 @@ export function ServiceTelephonyPage({
           onOpenSettings()
         }}>Настройки телефонии</a>}
       </div>}
-      {(historyOnly || configured || liveCalls.length > 0) && <CallList calls={visibleCalls} clients={clients}
+      {(historyOnly || configured || dayCalls.length > 0) && <CallList calls={visibleCalls} clients={clients}
         onBook={onBook} onOpenCall={onOpenCall} onDial={onDial} dialing={dialing} canCall={historyOnly ? undefined : canCall}
-        empty={!loading && !syncError && filter.empty} day={day} onDayChange={onDayChange} />}
+        empty={!loading && !syncError && filter.empty} day={day} onDayChange={onDayChange} dashboard={dashboard} />}
     </div>
   </>
 }
 
 function IncomingCallCard({
-  call, clients, orders, selectedId, onSelectClient, onBook, onOpenOrder, onDismiss, onCallBack, onMarkCalledBack, onAddClient, dialing,
+  call, clients, orders, selectedId, onSelectClient, onBook, onOpenOrder, onDismiss, onCallBack, onMarkCalledBack, onAddClient, dialing, dashboard,
 }) {
   const heading = useId()
   const popup = useRef(null)
@@ -316,6 +335,7 @@ function IncomingCallCard({
   const history = relatedOrders(orders, client)
   const missed = isOutstandingMissedCall(call)
   const title = call.direction === 'outgoing' ? 'Исходящий звонок' : missed ? 'Пропущенный звонок' : 'Входящий звонок'
+  const phone = <strong className="crm-telephony-phone">{formatStoredPhone(call.phone)}</strong>
 
   useLayoutEffect(() => {
     const element = popup.current
@@ -350,7 +370,9 @@ function IncomingCallCard({
       <span className="crm-telephony-popup-icon" aria-hidden="true"><Icon name="phone" size={20} /></span>
       <div>
         <h2 id={heading}>{title}</h2>
-        <strong className="crm-telephony-phone">{formatStoredPhone(call.phone)}</strong>
+        {dashboard ? <div className="crm-telephony-popup-number">
+          {phone}<DashboardStatusControl dashboard={dashboard} item={dashboardCallItem(call, client)} />
+        </div> : phone}
         <div className="crm-telephony-popup-status" aria-live="polite">
           <CallStatus call={call} />
           <time className="crm-telephony-caption" dateTime={call.createdAt}>{moscowClock.format(new Date(call.createdAt))}</time>
@@ -391,7 +413,7 @@ function IncomingCallCard({
         disabled={markingCalledBack} aria-busy={markingCalledBack}>
         <Icon name="check" size={16} />Отметить как перезвонили
       </button>}
-      {call.status !== 'processed' && <button type="button" className="btn solid" disabled={matches.length > 1 && !client}
+      {onBook && !call.processedAt && <button type="button" className="btn solid" disabled={matches.length > 1 && !client}
         onClick={() => onBook(bookingFields(call.phone, client), call.id)}><Icon name="calendar" size={17} />Выбрать время в графике</button>}
       {matches.length === 0 && onAddClient && <button type="button" className="btn ghost crm-telephony-add-client"
         aria-label="Добавить клиента" title="Добавить клиента" onClick={() => onAddClient(call.phone)}>
@@ -411,6 +433,7 @@ function ActiveCallPopup({ suspended, ...props }) {
   return host ? createPortal(card, host) : card
 }
 
-export function ServiceIncomingCall({ call, clients = noRecords, orders = noRecords, ...actions }) {
-  return call && call.source !== 'demo' ? <ActiveCallPopup key={call.id} call={call} clients={clients} orders={orders} {...actions} /> : null
+export function ServiceIncomingCall({ call, clients = noRecords, orders = noRecords, showDemoCalls = false, ...actions }) {
+  return call && (showDemoCalls || call.source !== 'demo')
+    ? <ActiveCallPopup key={call.id} call={call} clients={clients} orders={orders} {...actions} /> : null
 }

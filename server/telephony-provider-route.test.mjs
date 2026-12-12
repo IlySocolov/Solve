@@ -135,6 +135,7 @@ test('outgoing calls use the signed-in employee line, require active access and 
   }, {
     branchPlugins: {
       requireAvailable() { return { status: operational ? 'ready' : 'disabled' }; },
+      requireEnabled() { if (!operational) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED'); },
       requireNewOperation() { if (!operational) throw new RequestError(403, 'Плагин выключен.'); },
     },
     telephonyOutboundAccounts: () => [{ id: manager, name: 'Владелец' }, { id: employee, name: 'Сотрудник' }],
@@ -164,7 +165,17 @@ test('outgoing calls use the signed-in employee line, require active access and 
   assert.equal((await journal(unassigned)).status, 403);
   operational = false;
   assert.deepEqual((await (await journal(employee)).json()).outboundProviders, []);
+  for (const response of await Promise.all([
+    request(), connect('disabled-replacement'), request(`/${id}/connection`, { method: 'DELETE' }),
+    request(`/${id}/outbound/${employee}`), setup(employee, { extension: '200', callToken: 'disabled-replacement' }),
+    request(`/${id}/outbound/${employee}`, { method: 'DELETE' }),
+  ])) {
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'BRANCH_PLUGIN_DISABLED');
+  }
   operational = true;
+  assert.deepEqual(await (await request(`/${id}/outbound/${employee}`)).json(),
+    { configured: true, fields: { extension: '143' }, preferred: true, savedSecrets: ['callToken'] });
   assert.equal(checkedCalls, 0);
   assert.equal((await call({ ...callBody, provider: id }, { branch: 'b' })).status, 409);
   assert.equal((await call({ ...callBody, provider: id }, { user: manager })).status, 409);

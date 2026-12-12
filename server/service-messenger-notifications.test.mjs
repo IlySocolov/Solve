@@ -42,11 +42,13 @@ test('notification preview uses only the user’s latest unread incoming notice,
   messenger.markRead(owner.id, 'only-owner', 'owner');
   assert.equal(item('owner').notificationPreview, '');
   assert.equal(item('owner').notificationCursor, null);
-  assert.equal(item('manager').notificationPreview, 'Здравствуйте! Как записаться?');
+  assert.equal(item('manager').notificationPreview, '');
+  assert.equal(item('manager').notificationUnread, 0);
 
   sync({ messages: [{ ...message('attachment', ' \n ', 3),
     attachment: { name: 'Акт.pdf', type: 'application/pdf', size: 31 } }] }, 'attachment');
   assert.equal(item('owner').notificationPreview, 'Акт.pdf');
+  assert.equal(item('manager').notificationPreview, 'Акт.pdf');
   assert.equal(item('owner').lastMessageAt, at(3));
   sync({ externalPeerId: '45' });
   assert.equal(item('owner').notificationName, undefined);

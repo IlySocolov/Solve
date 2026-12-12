@@ -3,6 +3,8 @@
   inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
   z-index: 125;
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 8px;
   box-sizing: border-box;
   width: min(390px, calc(100dvw - 32px));
@@ -19,6 +21,7 @@
 
 .crm-notice-popup-stack[data-website-only] {
   width: min(340px, calc(100vw - 32px));
+  height: fit-content;
   max-height: none;
   overflow: visible;
 }
@@ -31,6 +34,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+  align-self: start;
   border: 1px solid var(--line-2, #cdd1d6);
   border-radius: 12px;
   background: var(--glass-strong, #fdfdfd);

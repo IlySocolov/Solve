@@ -21,7 +21,7 @@ function deniedSnapshot(previous, context, reason) {
   }
 }
 
-export default function useServiceMessenger(scope, { mayNotify = false, onNewUnread } = {}) {
+export default function useServiceMessenger(scope, { mayNotify = false, onNewUnread, onReadConversations } = {}) {
   const [context, setContext] = useState(() => ({ scope }))
   const [snapshot, setSnapshot] = useState(null)
   const [revision, setRevision] = useState(0)
@@ -36,9 +36,9 @@ export default function useServiceMessenger(scope, { mayNotify = false, onNewUnr
   const current = scope && context.scope === scope && snapshot?.context === context ? snapshot : null
 
   useLayoutEffect(() => {
-    notificationAccess.current = mayNotify ? { context, notify: onNewUnread } : null
+    notificationAccess.current = mayNotify ? { context, notify: onNewUnread, onReadConversations } : null
     if (!mayNotify) notificationBaseline.current = null
-  }, [context, mayNotify, onNewUnread])
+  }, [context, mayNotify, onNewUnread, onReadConversations])
 
   const onAccessDenied = useCallback((reason) => {
     const active = activePoll.current
@@ -60,23 +60,26 @@ export default function useServiceMessenger(scope, { mayNotify = false, onNewUnr
 
     function checkNotifications(conversations) {
       const access = notificationAccess.current
-      if (access?.context !== context || !access.notify) return
+      if (access?.context !== context) return
       const previous = notificationBaseline.current?.context === context ? notificationBaseline.current : null
       const unread = new Map()
+      const readConversations = new Set()
       let cursor = previous?.cursor ?? 0
       const notices = []
       for (const { id, name, provider, demo, notificationCursor, notificationKey, notificationName, notificationPreview, notificationAttachment,
-        notificationUnread = 0 } of conversations) {
+        notificationUnread } of conversations) {
         if (demo) continue
+        if (notificationUnread === 0) readConversations.add(id)
+        const count = notificationUnread ?? 0
         const last = previous?.unread.get(id)
         const recognizedKey = typeof notificationKey === 'string' && notificationKey ? notificationKey : last?.key
-        unread.set(id, { count: notificationUnread, key: recognizedKey })
+        unread.set(id, { count, key: recognizedKey })
         if (Number.isSafeInteger(notificationCursor)) {
           cursor = Math.max(cursor, notificationCursor)
         }
-        if (!previous || notificationUnread <= 0) continue
+        if (!previous || count <= 0) continue
         const newUnread = Number.isSafeInteger(notificationCursor) ? notificationCursor > previous.cursor
-          : notificationUnread > (last?.count ?? 0) || Boolean(recognizedKey && last?.key && recognizedKey !== last.key)
+          : count > (last?.count ?? 0) || Boolean(recognizedKey && last?.key && recognizedKey !== last.key)
         if (newUnread) {
           const sender = notificationName || (provider === 'avito' ? '' : name)
           const displayName = typeof sender === 'string' ? sender.trim() : ''
@@ -88,7 +91,8 @@ export default function useServiceMessenger(scope, { mayNotify = false, onNewUnr
         }
       }
       notificationBaseline.current = { context, cursor, unread }
-      for (const notice of notices.reverse()) access.notify(notice, context.scope)
+      if (readConversations.size) access.onReadConversations?.(readConversations, context.scope)
+      for (const notice of notices.reverse()) access.notify?.(notice, context.scope)
     }
 
     async function poll() {

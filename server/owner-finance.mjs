@@ -232,7 +232,7 @@ function readBranchLedger(database, enterprise, range, collect, employeeCards) {
   }
 }
 
-export function readOwnerFinance(workspaces, tenantId, query, now = new Date(), members = [], allowedBranchIds) {
+export function readOwnerFinance(workspaces, tenantId, query, now = new Date(), members = [], allowedBranchIds, employeeIdsByBranch) {
   const range = reportRange(query, now);
   const { branchId, branches, selectedBranches } = reportBranchScope(workspaces, tenantId, query, allowedBranchIds);
 
@@ -253,7 +253,7 @@ export function readOwnerFinance(workspaces, tenantId, query, now = new Date(), 
       branchTotals[category] += amount;
       if (!dailyTotals.has(date)) dailyTotals.set(date, newTotals());
       dailyTotals.get(date)[category] += amount;
-      if (employeeId && !allowedBranchIds) {
+      if (employeeId && (!allowedBranchIds || employeeIdsByBranch?.get(branch.id)?.has(employeeId))) {
         if (!employeeTotals.has(employeeId)) employeeTotals.set(employeeId, { payrollAccrualsKopecks: 0, payrollPayoutsKopecks: 0 });
         employeeTotals.get(employeeId)[category] += amount;
       }

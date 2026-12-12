@@ -103,11 +103,12 @@ test('active Avito profiles enter the shared inbox, read history and reply only 
   const [delivered] = (await route(branch, '')).result.conversations;
   assert.equal(delivered.notificationKey, 'newest-event');
   assert.equal(delivered.notificationPreview, 'Текст свежего события');
-  const previewUrl = 'https://img.k.avito.ru/chat/140x105/photo.jpg';
+  const imagePath = `/image/1/1.${'A'.repeat(74)}.${'B'.repeat(43)}`;
+  const previewUrl = `https://10.img.avito.st${imagePath}?quality=thumbnail`;
   records.recordEvent({ id: branchWebhookId, ...branch, profileId: '11' }, {
     eventId: 'photo-event',
     payload: { chatId: 'chat~fixture', authorId: '321', type: 'image', created: Date.parse(timestamp) / 1000 + 3,
-      content: { image: { sizes: { '140x105': previewUrl, '1280x960': 'https://img.k.avito.ru/chat/1280x960/photo.jpg' } } } },
+      content: { image: { sizes: { '140x105': previewUrl, '1280x960': `https://90.img.avito.st${imagePath}` } } } },
   });
   const [photo] = (await route(branch, '')).result.conversations;
   assert.equal(photo.notificationKey, 'photo-event');

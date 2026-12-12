@@ -2,13 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import CrmLoading from '../components/CrmLoading.jsx'
 import CrmSelect from '../components/CrmSelect.jsx'
 import Icon from '../components/Icon.jsx'
+import { DashboardStatusControl } from './DashboardStatusControl.jsx'
 import { api, shortDate } from './data.js'
 import './branch-plugin-settings.css'
 import './website-leads.css'
 
 const endpoint = '/website-leads'
 const webhooksEndpoint = `${endpoint}/settings/webhooks`
-const leadStatuses = { new: 'Новая', in_progress: 'В работе', closed: 'Закрыта' }
 const providers = { tilda: 'Тильда', webhook: 'Универсальный вебхук' }
 const webhookFields = [['name', 'Имя'], ['phone', 'Телефон'], ['email', 'Электронная почта'],
   ['message', 'Комментарий'], ['eventId', 'Идентификатор заявки']]
@@ -236,49 +236,35 @@ function LeadSettings({ onOpenQueue }) {
   </section>
 }
 
-function LeadActions({ lead, onUpdate, pending }) {
-  const [closing, setClosing] = useState(false)
-
-  async function close(event) {
-    event.preventDefault()
-    const closeReason = new FormData(event.currentTarget).get('closeReason')
-    if (await onUpdate(lead, 'closed', closeReason)) setClosing(false)
-  }
-
-  return closing ? <form onSubmit={close} className="crm-website-leads-close">
-    <label className="branch-plugin-field">Причина закрытия
-      <input name="closeReason" maxLength={300} disabled={pending} required />
-    </label>
-    <div className="crm-website-leads-actions">
-      <button type="submit" className="btn solid" disabled={pending}>Закрыть заявку</button>
-      <button type="button" className="btn ghost" disabled={pending} onClick={() => setClosing(false)}>Отмена</button>
-    </div>
-  </form> : <div className="crm-website-leads-actions">
-    {lead.status !== 'in_progress' && <button type="button" className="btn ghost" disabled={pending}
-      onClick={() => onUpdate(lead, 'in_progress')}>{lead.status === 'closed' ? 'Вернуть в работу' : 'Взять в работу'}</button>}
-    {lead.status !== 'closed' && <button type="button" className="btn ghost" disabled={pending} onClick={() => setClosing(true)}>Закрыть заявку</button>}
-  </div>
+function leadTitle(lead) {
+  return lead.name || lead.phone || lead.email || 'Заявка с сайта'
 }
 
-function LeadCard({ lead, current, onOpen, onUpdate, pending, canWrite }) {
-  const title = lead.name || lead.phone || lead.email || 'Заявка с сайта'
+function DashboardLeadStatus({ lead, dashboard }) {
+  const title = leadTitle(lead)
+  return <DashboardStatusControl dashboard={dashboard} item={{ source: 'website_leads', itemId: lead.id, title,
+    detail: [lead.sourceName, title !== lead.phone && lead.phone].filter(Boolean).join(' · '), sourceCreatedAt: lead.createdAt }} />
+}
+
+function LeadCard({ lead, current, onOpen, dashboard }) {
+  const title = leadTitle(lead)
+  const heading = <h2><button className="crm-website-leads-card-open" type="button" aria-haspopup="dialog" aria-label={`Открыть заявку «${title}»`}
+    onClick={() => onOpen(lead.id)}>{title}<Icon name="chevRight" size={17} /></button></h2>
 
   return <article className="crm-panel crm-website-leads-card" aria-current={current || undefined}>
     <header>
-      <h2><button className="crm-website-leads-card-open" type="button" aria-haspopup="dialog" aria-label={`Открыть заявку «${title}»`}
-        onClick={() => onOpen(lead.id)}>{title}<Icon name="chevRight" size={17} /></button></h2>
-      <span className="crm-website-leads-stage" data-status={lead.status}>{leadStatuses[lead.status]}</span>
+      {dashboard ? <div className="crm-website-leads-title">
+        {heading}<DashboardLeadStatus lead={lead} dashboard={dashboard} />
+      </div> : heading}
     </header>
     <p>{lead.test ? 'Тестовая заявка · ' : ''}{lead.sourceName} · <time dateTime={lead.createdAt}>{shortDate(lead.createdAt)}</time></p>
     {lead.phone && lead.phone !== title && <p>{lead.phone}</p>}
     {lead.email && lead.email !== title && <p>{lead.email}</p>}
     {lead.message && <p className="crm-website-leads-message">{lead.message}</p>}
-    {lead.closeReason && <p className="crm-website-leads-message">Причина закрытия · {lead.closeReason}</p>}
-    {canWrite && <LeadActions lead={lead} onUpdate={onUpdate} pending={pending} />}
   </article>
 }
 
-function LeadDialog({ id, lead, onReceive, onViewed, onClose, onUpdate, pending, canWrite, actionError }) {
+function LeadDialog({ id, lead, onReceive, onViewed, onClose, dashboard }) {
   const dialog = useRef(null)
   const titleId = useId()
   const [detail, setDetail] = useState(null)
@@ -306,6 +292,7 @@ function LeadDialog({ id, lead, onReceive, onViewed, onClose, onUpdate, pending,
 
   const visibleLead = lead && (!detail || lead.version >= detail.summary.version) ? lead : detail?.summary
   const fields = detail?.fields ?? []
+  const heading = <h2 id={titleId}>Заявка с сайта</h2>
 
   function dismiss() {
     dialog.current.close()
@@ -317,16 +304,17 @@ function LeadDialog({ id, lead, onReceive, onViewed, onClose, onUpdate, pending,
     onClick={event => { if (event.target === event.currentTarget) dismiss() }}>
     <div className="crm-panel crm-client-dialog-content crm-website-leads-detail">
       <header className="crm-panel-heading">
-        <h2 id={titleId}>Заявка с сайта</h2>
+        {dashboard && visibleLead ? <div className="crm-website-leads-title">
+          {heading}<DashboardLeadStatus lead={visibleLead} dashboard={dashboard} />
+        </div> : heading}
         <button type="button" className="btn ghost crm-icon-control" aria-label="Закрыть окно заявки" onClick={dismiss} autoFocus>
           <Icon name="close" size={18} />
         </button>
       </header>
       {visibleLead && <>
-        <div className="crm-website-leads-detail-summary">
-          <p>{visibleLead.test ? 'Тестовая заявка · ' : ''}{visibleLead.sourceName} · <time dateTime={visibleLead.createdAt}>{shortDate(visibleLead.createdAt)}</time></p>
-          <span className="crm-website-leads-stage" data-status={visibleLead.status}>{leadStatuses[visibleLead.status]}</span>
-        </div>
+        <p className="crm-website-leads-detail-summary">
+          {visibleLead.test ? 'Тестовая заявка · ' : ''}{visibleLead.sourceName} · <time dateTime={visibleLead.createdAt}>{shortDate(visibleLead.createdAt)}</time>
+        </p>
         <dl className="crm-website-leads-detail-fields">
           {[
             ['Имя', visibleLead.name], ['Телефон', visibleLead.phone], ['Электронная почта', visibleLead.email],
@@ -344,8 +332,6 @@ function LeadDialog({ id, lead, onReceive, onViewed, onClose, onUpdate, pending,
           {fields.map(({ name, value }, index) => <div key={`${name}:${index}`}><dt>{name}</dt><dd>{value === '' ? '—' : value}</dd></div>)}
         </dl>
       </section>}
-      {actionError && <p className="crm-website-leads-feedback" role="alert">{actionError}</p>}
-      {canWrite && visibleLead && <LeadActions lead={visibleLead} onUpdate={onUpdate} pending={pending} />}
     </div>
   </dialog>
 }
@@ -364,10 +350,9 @@ function nextLeadPage(page) {
   return page.hasMore ? page.leads.at(-1)?.id : null
 }
 
-function LeadQueue({ enabled, canManage, canWrite, openRequest, onLeadViewed, onLeadDismissed, onOpenSettings }) {
+function LeadQueue({ enabled, canManage, openRequest, onLeadViewed, onLeadDismissed, onOpenSettings, dashboard }) {
   const [result, setResult] = useState(null)
   const [revision, setRevision] = useState(0)
-  const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
   const [selection, setSelection] = useState(null)
@@ -418,39 +403,21 @@ function LeadQueue({ enabled, canManage, canWrite, openRequest, onLeadViewed, on
     }
   }, [enabled, revision])
 
-  async function perform(request) {
-    if (active.current) return false
+  async function loadMore() {
+    const before = result?.before
+    if (!before || active.current) return
     active.current = true
     setWorking(true)
     setError('')
     try {
-      await request()
-      return true
+      const page = await api(`${endpoint}?before=${encodeURIComponent(before)}`, { cache: 'no-store' })
+      setResult(current => ({ before: nextLeadPage(page), leads: mergeLeads(current.leads, page.leads) }))
     } catch (reason) {
       setError(reason.message)
-      return false
     } finally {
       active.current = false
       setWorking(false)
     }
-  }
-
-  function update(lead, status, closeReason) {
-    return perform(async () => {
-      const saved = await api(`${endpoint}/${encodeURIComponent(lead.id)}`, {
-        method: 'PATCH', body: { status, closeReason, expectedVersion: lead.version },
-      })
-      rememberLead(saved)
-    })
-  }
-
-  function loadMore() {
-    const before = result?.before
-    if (!before) return
-    void perform(async () => {
-      const page = await api(`${endpoint}?before=${encodeURIComponent(before)}`, { cache: 'no-store' })
-      setResult(current => ({ before: nextLeadPage(page), leads: mergeLeads(current.leads, page.leads) }))
-    })
   }
 
   function refresh() {
@@ -463,8 +430,6 @@ function LeadQueue({ enabled, canManage, canWrite, openRequest, onLeadViewed, on
     setSelection({ request: openRequest, id })
   }
 
-  const visible = (result?.leads ?? []).filter(lead => filter === 'all' || lead.status === filter || lead.id === leadId)
-
   return <section className="crm-website-leads" aria-label="Очередь заявок с сайта">
     <header className="crm-service-page-heading crm-website-leads-heading">
       <h1>Заявки с сайта</h1>
@@ -473,28 +438,23 @@ function LeadQueue({ enabled, canManage, canWrite, openRequest, onLeadViewed, on
         <button type="button" className="btn ghost" disabled={working} onClick={refresh}><Icon name="refresh" size={17} />Обновить</button>
       </div>
     </header>
-    {!enabled && <p className="crm-website-leads-feedback" role="status">Приём новых заявок приостановлен. Принятые заявки можно обработать.</p>}
+    {!enabled && <p className="crm-website-leads-feedback" role="status">Приём новых заявок приостановлен.</p>}
     {error && <p className="crm-website-leads-feedback" role="alert">{error}</p>}
     {!result && !error && <CrmLoading mode="inline" label="Загрузка заявок" />}
     {result && <>
-      <div className="crm-segments crm-website-leads-filters" aria-label="Фильтр по статусу">
-        {Object.entries({ all: 'Все', new: 'Новые', in_progress: 'В работе', closed: 'Закрытые' }).map(([id, label]) =>
-          <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}
-      </div>
-      {visible.length ? visible.map(lead => <LeadCard key={lead.id} lead={lead} current={lead.id === leadId}
-        onOpen={openLead} onUpdate={update} pending={working} canWrite={canWrite} />)
-        : <p className="crm-panel crm-website-leads-panel">{filter === 'all' ? 'Заявок пока нет.' : 'Нет заявок с выбранным статусом.'}</p>}
+      {result.leads.length ? result.leads.map(lead => <LeadCard key={lead.id} lead={lead} current={lead.id === leadId}
+        onOpen={openLead} dashboard={dashboard} />)
+        : <p className="crm-panel crm-website-leads-panel">Заявок пока нет.</p>}
       {result.before && <button type="button" className="btn ghost crm-website-leads-load" disabled={working} onClick={loadMore}>Загрузить ещё</button>}
     </>}
     {openedId && <LeadDialog key={openedId} id={openedId} lead={result?.leads.find(({ id }) => id === openedId)} onReceive={rememberLead}
-      onViewed={onLeadViewed} onClose={() => { openLead(null); onLeadDismissed?.(openedId) }}
-      onUpdate={update} pending={working} canWrite={canWrite} actionError={error} />}
+      onViewed={onLeadViewed} onClose={() => { openLead(null); onLeadDismissed?.(openedId) }} dashboard={dashboard} />}
   </section>
 }
 
-export default function WebsiteLeads({ settings = false, canManage = false, canWrite = true, enabled = false,
-  openRequest, onLeadViewed, onLeadDismissed, onOpenSettings, onOpenQueue }) {
+export default function WebsiteLeads({ settings = false, canManage = false, enabled = false,
+  openRequest, onLeadViewed, onLeadDismissed, onOpenSettings, onOpenQueue, dashboard }) {
   return settings ? <LeadSettings onOpenQueue={onOpenQueue} />
-    : <LeadQueue enabled={enabled} canManage={canManage} canWrite={canWrite} openRequest={openRequest}
-      onLeadViewed={onLeadViewed} onLeadDismissed={onLeadDismissed} onOpenSettings={onOpenSettings} />
+    : <LeadQueue enabled={enabled} canManage={canManage} openRequest={openRequest}
+      onLeadViewed={onLeadViewed} onLeadDismissed={onLeadDismissed} onOpenSettings={onOpenSettings} dashboard={dashboard} />
 }

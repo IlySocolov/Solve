@@ -107,19 +107,18 @@ function linesError(form) {
   return ''
 }
 
-function serializedItems(items, canViewFinancials) {
+function serializedItems(items, canViewFinancials, canViewPayroll) {
   return items.map((item) => {
     const fields = { ...item, quantity: Number(item.quantity), price: Number(item.price) }
     delete fields.stockUnit
-    if (!canViewFinancials) {
-      delete fields.costPrice
-      delete fields.pieceworkAccrued
-    }
+    if (!canViewFinancials) delete fields.costPrice
+    if (!canViewPayroll) delete fields.pieceworkAccrued
     return fields
   })
 }
 
-function serializedPerformers(performers) {
+function serializedPerformers(performers, canViewPayroll) {
+  if (!canViewPayroll) return performers.map(({ employeeId }) => ({ employeeId, percent: 0 }))
   return performers.map(({ percent, rateOverrides, ...member }) => ({
     ...member, percent: Number(percent),
     ...(rateOverrides && { rateOverrides: Object.fromEntries(Object.entries(rateOverrides).map(([id, rate]) => [id, Number(rate)])) }),
@@ -183,7 +182,8 @@ function Summary({ form, order, labor, materials, total, workDuration, showIdent
 }
 
 export default function DetailingIntake({ state, order, preset, draft, initialStep = 0, initialTab = 'order', initialDocumentType,
-  canViewFinancials, canManagePayments, canVoidPayments, offline, offlineService, readOnly: accessReadOnly = false, onSave, onSaved, onBack, onDeleteOrder,
+  canViewFinancials, canViewPayroll = canViewFinancials, canUseStock = true, canManagePayments, canVoidPayments, offline, offlineService,
+  readOnly: accessReadOnly = false, onSave, onSaved, onBack, onDeleteOrder,
   onOperationalUpdate, onPayment, onConfigureProfile, onNotice, terminalCheckout, sbpCheckout, sbpEnabled, staticSbpVersion, demoPayment,
   paymentCapabilities, onCallPhone, getOutgoingCall, workspaceRevision, canHandoffInspection, canCoordinateServiceShift = true,
   recoveryScope, recoveryUserId, recoveryDraft, onRecoveryDraftChange }) {
@@ -528,7 +528,8 @@ export default function DetailingIntake({ state, order, preset, draft, initialSt
       }
       const itemError = linesError(form)
       if (itemError) return showProblem(itemError, 3)
-      const rates = form.detailPerformers.flatMap(({ percent, rateOverrides }) => [percent, ...Object.values(rateOverrides ?? {})])
+      const rates = canViewPayroll
+        ? form.detailPerformers.flatMap(({ percent, rateOverrides }) => [percent, ...Object.values(rateOverrides ?? {})]) : []
       if (rates.some((rate) => rate === '' || !Number.isFinite(Number(rate)) || Number(rate) < 0 || Number(rate) > 100)) {
         return showProblem('Укажите процент каждого исполнителя от 0 до 100%.', 4)
       }
@@ -536,22 +537,23 @@ export default function DetailingIntake({ state, order, preset, draft, initialSt
         plate: form.plate.trim(), vehicle: form.vehicle.trim(), clientName: form.clientName.trim(), phone: form.phone.trim(), vin: form.vin.trim(),
         mileage: form.mileage ? Number(form.mileage) : null, productionYear: form.productionYear, ownerId: form.ownerId,
         organizationId: form.organizationId, clientNote: form.clientNote, inspection: form.inspection, notes: form.notes,
-        intakeEquipment: form.intakeEquipment, bayId: form.bayId || null, status, detailPayBasis: 'team_services',
+        intakeEquipment: form.intakeEquipment, bayId: form.bayId || null, status,
+        ...(canViewPayroll && { detailPayBasis: 'team_services' }),
         ...(!appointmentTimingLocked && {
           scheduledAt: crmTime(form.scheduledAt, order?.scheduledAt), promisedAt: crmTime(form.promisedAt, order?.promisedAt),
         }),
         ...(partial ? { partialDetailingIntake: true } : (!scheduled && { completeDetailingIntake: true })),
         ...(inspectionOnly && { inspectionHandoff: true }),
         ...(!order ? { issuerCompanyId: primaryServiceCompanyId } : { expectedUpdatedAt: version }),
-        ...(!order || form.items !== baseline.items ? { items: serializedItems(form.items, canViewFinancials) } : {}),
+        ...(!order || form.items !== baseline.items ? { items: serializedItems(form.items, canViewFinancials, canViewPayroll) } : {}),
         ...(!order || form.detailDefects !== baseline.detailDefects ? { detailDefects: form.detailDefects } : {}),
         ...(!order || form.detailPerformers !== baseline.detailPerformers
-          ? { detailPerformers: serializedPerformers(form.detailPerformers) } : {}),
+          ? { detailPerformers: serializedPerformers(form.detailPerformers, canViewPayroll) } : {}),
         ...operationalFields,
       }
       const sourceDraftId = order || (partial && !draftId) ? undefined : await ensureDraft()
       const saved = await onSave(fields, order?.id, { sourceDraftId, quiet: true })
-      const field = unconfirmedIntakeField(saved, fields, canViewFinancials)
+      const field = unconfirmedIntakeField(saved, fields, canViewPayroll)
       applySavedIntake(saved, field ? baseline : form)
       if (!partial) onSaved(saved)
       if (field) {
@@ -746,14 +748,15 @@ export default function DetailingIntake({ state, order, preset, draft, initialSt
             </label>
     </>,
     <>
-      <DetailingWork state={state} form={form} order={order} compact={compact} onChange={update} onIssueMaterial={issueMaterial}
+      <DetailingWork state={state} form={form} order={order} compact={compact} onChange={update} canUseStock={canUseStock}
+        onIssueMaterial={canUseStock ? issueMaterial : undefined}
         dirty={changed} busy={busy} offline={offline} readOnly={readOnly} canViewFinancials={canViewFinancials} />
       {order && !readOnly && order.items.some(({ approval }) => approval === 'pending') &&
         <ApprovalLink key={order.id} order={order} dirty={changed} onBusyChange={setApprovalBusy} />}
     </>,
     <div className="detail-review">
             <DetailingTeam state={state} form={form} order={order} onChange={update}
-              readOnly={readOnly || !canCoordinateServiceShift} canViewFinancials={canViewFinancials} />
+              readOnly={readOnly || !canCoordinateServiceShift} canViewFinancials={canViewPayroll} />
             <div className="crm-order-grid detail-form-grid">
               <label className="crm-order-field"><span>Пост</span>
                 <CrmSelect value={form.bayId} disabled={readOnly || (!canCoordinateServiceShift && (Boolean(order) || !booking))}
@@ -832,7 +835,7 @@ export default function DetailingIntake({ state, order, preset, draft, initialSt
   return <div className="detail-intake" data-layout={tab !== 'order' ? 'panels' : compact ? 'steps' : 'order'} ref={sheet}>
     <header className="detail-intake-title">
       <div className="detail-intake-top">
-        <button type="button" className="btn ghost" onClick={leave} disabled={busy}><Icon name="chevLeft" size={18} />Главное</button>
+        <button type="button" className="btn ghost" onClick={leave} disabled={busy}><Icon name="chevLeft" size={18} />Главная</button>
         {canCall && <button type="button" className="btn ghost" disabled={busy || offline || Boolean(outgoingCall)}
           onClick={() => onCallPhone(dialPhone)}><Icon name="phone" size={17} />Позвонить клиенту</button>}
         {(order || canDeleteDraft) && <div className="detail-lifecycle-actions">

@@ -42,13 +42,14 @@ import { readWorkspaceTheme, saveWorkspaceTheme, workspaceThemeColor } from './c
 import ServiceNavigation from './crm/ServiceNavigation.jsx'
 import WorkspaceNavigationDrawer from './crm/WorkspaceNavigationDrawer.jsx'
 import ServiceSearch from './crm/ServiceSearch.jsx'
-import { MARKETING_PAGE, serviceMarketingPages, serviceSearchPages, serviceSections } from './crm/serviceNavigation.js'
+import { MARKETING_DASHBOARD_PAGE, MARKETING_PAGE, serviceMarketingPages, serviceSearchPages, serviceSections } from './crm/serviceNavigation.js'
 import useServiceMessenger from './crm/useServiceMessenger.js'
 import avitoMessengerLogo from './crm/messenger-icons/avito.svg'
 import maxMessengerLogo from './crm/messenger-icons/max.png'
 import telegramMessengerLogo from './crm/messenger-icons/telegram.svg'
 import whatsappMessengerLogo from './crm/messenger-icons/whatsapp.png'
 import useBranchPlugins from './crm/useBranchPlugins.js'
+import useMarketingDashboard from './crm/useMarketingDashboard.js'
 import { activeBranchPluginSettings, branchPluginSettingKey } from './crm/branchPluginSettings.js'
 import { useServiceTelephony } from './crm/useServiceTelephony.js'
 import useServiceBrowserCalling from './crm/useServiceBrowserCalling.js'
@@ -65,7 +66,7 @@ import useSbpCheckout from './crm/useSbpCheckout.js'
 import WashEmployees from './crm/WashEmployees.jsx'
 import BillingAdminPage from './crm/BillingAdminPage.jsx'
 import { ClientsPage, JournalPage, ServiceCatalogPage, WashSettingsPage } from './crm/RecordsPages.jsx'
-import { api, crmApiPath, updateRecord } from './crm/data.js'
+import { api, crmApiPath, moscowDate, updateRecord } from './crm/data.js'
 import { formatStoredPhone } from './crm/phone-format.js'
 import useOfflineService, { offlineIdentity, overlayOfflineState } from './crm/useOfflineService.js'
 import { readOrderRecovery, writeOrderRecovery } from './crm/orderRecovery.js'
@@ -88,13 +89,19 @@ const ServiceBrowserCall = lazy(() => import('./crm/ServiceBrowserCall.jsx'))
 const ServiceCallContact = lazy(() => import('./crm/ServiceCallContact.jsx'))
 const BranchPluginSettings = lazy(() => import('./crm/BranchPluginSettings.jsx'))
 const WebsiteLeads = lazy(() => import('./crm/WebsiteLeads.jsx'))
+const MarketingDashboard = lazy(() => import('./crm/MarketingDashboard.jsx'))
 const DetailingIntake = lazy(() => import('./crm/DetailingIntake.jsx'))
-const BranchStaffMotivation = lazy(() => import('./crm/BranchStaffMotivation.jsx'))
-const detailingSections = serviceSections.map((section) => section.id === 'shift' ? { ...section, label: 'Главное' } : section)
 const PLUGINS_PAGE = 'settings-plugins'
 const communicationHistoryPages = new Set(['marketing-telephony', 'messenger', 'marketing-requests'])
 const communicationSettingsPages = new Set(['settings-telephony', 'settings-messengers', 'settings-website-leads'])
-const branchOperationsRoles = ['owner', 'manager', 'receptionist', 'administrator']
+const dashboardSourcePages = { telephony: 'marketing-telephony', website_leads: 'marketing-requests', messenger: 'messenger' }
+const branchOperationsRoles = ['owner', 'manager', 'administrator']
+const inspectionHandoffRoles = [...branchOperationsRoles, 'receptionist']
+const receptionistPages = new Set(['booking', 'orders', 'clients', 'organizations'])
+const administratorStaffSettings = new Set([
+  'employee-shifts', 'employee-work-history', 'settings-employee-departments', 'settings-employee-brigades',
+  'settings-employee-motivations', 'settings-employee-payouts',
+])
 const WORKSPACE_PLUGIN_KEYS = ['camera_monitoring', 'fiscal_receipts', 'sbp']
 const DEMO_TENDERS = new Set(['cash', 'card', 'sbp'])
 const SERVICE_SETTINGS_PAGES = ['settings', 'settings-bays', 'settings-warehouses', 'settings-employees', 'settings-organization', 'settings-billing', 'billing-admin', 'catalog',
@@ -144,7 +151,7 @@ function mergeDetailingSnapshot(current, incoming) {
 }
 const WASH_SEARCH_PAGES = [
   ...washSearchPages({ ...WASH_SETTINGS_SECTIONS, ...WASH_PLUGIN_SETTINGS }),
-  ...serviceSearchPages((page) => communicationHistoryPages.has(page) || communicationSettingsPages.has(page)),
+  ...serviceSearchPages((page) => page === MARKETING_DASHBOARD_PAGE || communicationHistoryPages.has(page) || communicationSettingsPages.has(page)),
 ]
 const NAV = [
   ['shift', 'Смена', 'dashboard'],
@@ -161,7 +168,7 @@ function enterprisePage(enterprise, page) {
   if (page === PLUGINS_PAGE || page === 'settings-demo-payments') return PLUGINS_PAGE
   if (page === 'settings-marketing' || page === 'settings-plugin-marketing') return 'settings'
   if (branchPluginSettingKey(page)) return page
-  if (page === MARKETING_PAGE || communicationHistoryPages.has(page) || communicationSettingsPages.has(page)) return page
+  if ([MARKETING_PAGE, MARKETING_DASHBOARD_PAGE].includes(page) || communicationHistoryPages.has(page) || communicationSettingsPages.has(page)) return page
   if (enterprise === 'service' && page === 'settings-employee-roles') return 'settings'
   if (enterprise === 'service' && page === 'documents') return 'orders'
   if (enterprise === 'service' && (['body', 'employee-shifts', 'employee-work-history', 'organizations'].includes(page) ||
@@ -178,8 +185,11 @@ function readRoute(tenantEnterprise, detailing) {
   }
   const route = enterprise === 'wash' ? readWashNavigation(window.location.hash, (value) => enterprisePage('wash', value))
     : { enterprise, page: enterprisePage(enterprise, page) }
-  const historical = communicationHistoryPages.has(route.page) && window.history.state?.communicationHistory === route.page
-  return historical ? { ...route, communicationHistory: true } : route
+  if (!communicationHistoryPages.has(route.page)) return route
+  return { ...route,
+    ...(window.history.state?.communicationHistory === route.page && { communicationHistory: true }),
+    ...(window.history.state?.dashboardReturnPage === route.page && { dashboardReturn: true }),
+  }
 }
 
 function firstRoute(tenantEnterprise, detailing) {
@@ -203,6 +213,7 @@ function setWashEntry(entry, replace) {
   window.history[replace ? 'replaceState' : 'pushState']({
     ...previous, solveWashNavigation: { chain, index, parent, readOnly },
     communicationHistory: route.communicationHistory ? route.page : undefined,
+    dashboardReturnPage: route.dashboardReturn ? route.page : undefined,
   }, '', hash)
 }
 
@@ -318,11 +329,11 @@ function ServiceTopBar({ page, navigate, detailing, profile, branchName, user, s
   return (
     <header className={`crm-service-topbar service-workspace-topbar${detailing ? ' detailing-workspace-topbar' : ''}`}>
       <div className="crm-service-brand">
-        {detailing && <WorkspaceNavigationDrawer page={page} theme={theme} sections={detailingSections}
+        {detailing && <WorkspaceNavigationDrawer page={page} theme={theme} sections={serviceSections}
           pluginSettings={pluginSettings} canViewPage={canViewPage} canManageBilling={canManageBilling}
           messengerUnread={messengerUnread} marketingUnread={marketingUnread} onNavigate={(target) => navigate('service', target)}
           dialogLabel="Меню детейлинга" sectionsLabel="Разделы детейлинга" />}
-        <CrmBrand label={detailing ? 'SOLVE · Главное' : 'SOLVE · Главная'} serviceTheme={theme} onClick={() => navigate('service', 'shift')} />
+        <CrmBrand label="SOLVE · Главная" serviceTheme={theme} onClick={() => navigate('service', 'shift')} />
         <span className="crm-service-branch-type">{detailing ? 'Детейлинг' : ENTERPRISES.service}</span>
       </div>
       <div className="crm-service-update">{connectionNotice}{updateNotice}</div>
@@ -339,7 +350,7 @@ function ServiceTopBar({ page, navigate, detailing, profile, branchName, user, s
         {messengerNotices}
       </div>
       <ServiceNavigation page={page} onNavigate={(target) => navigate('service', target)}
-        sections={detailing ? detailingSections : serviceSections}
+        sections={serviceSections}
         canViewPage={canViewPage} canManageBilling={canManageBilling} pluginSettings={pluginSettings} messengerUnread={messengerUnread}
         marketingUnread={marketingUnread} />
     </header>
@@ -360,25 +371,26 @@ function AppearanceControl({ theme, onThemeChange }) {
 
 function canManageWashBays(tenant) {
   return tenant?.branch.enterprise === 'wash' && tenant.branch.status === 'active' &&
-    ['owner', 'manager', 'administrator'].includes(tenant.role)
+    ['owner', 'manager'].includes(tenant.role)
 }
 
 function canOpenPage(tenant, page) {
+  if (tenant?.role === 'receptionist') return receptionistPages.has(page)
   if (page === 'settings-inspection-device') {
     return Boolean(tenant && ['service', 'detailing'].includes(tenant.branch.enterprise) &&
       ['owner', 'manager'].includes(tenant.role))
   }
   if (!tenant) return true
-  if (tenant.role === 'administrator' && tenant.branch.status === 'active' &&
-    page === (tenant.branch.enterprise === 'wash' ? 'settings-staff' : 'settings-employee-motivations')) return true
   if (page === 'settings-bays') return ['service', 'detailing'].includes(tenant.branch.enterprise)
-  if (tenant.branch.enterprise === 'wash' && page === 'settings-posts') return canManageWashBays(tenant)
+  if (tenant.branch.enterprise === 'wash' && page === 'settings-posts') return tenant.branch.status === 'active' &&
+    branchOperationsRoles.includes(tenant.role)
   if (page === 'settings' && canManageWashBays(tenant)) return true
   if (tenant.branch.enterprise === 'detailing' && page === 'body') return false
   if (['billing-admin', 'settings-billing'].includes(page)) return false
-  if (communicationHistoryPages.has(page)) return branchOperationsRoles.includes(tenant.role)
+  if (page === MARKETING_DASHBOARD_PAGE || communicationHistoryPages.has(page)) return branchOperationsRoles.includes(tenant.role)
   if (communicationSettingsPages.has(page)) return ['owner', 'manager'].includes(tenant.role)
-  return !['staff', 'receptionist', 'administrator'].includes(tenant.role) ||
+  if (tenant.role === 'administrator') return !administratorStaffSettings.has(page)
+  return tenant.role !== 'staff' ||
     (!page.startsWith('settings') && !['finance', 'employee-shifts', 'employee-work-history', 'catalog'].includes(page))
 }
 
@@ -405,11 +417,14 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
   const [route, setRoute] = useState(() => firstRoute(tenantEnterprise, detailing))
   const { enterprise, page: requestedPage } = route
   const companyAdministrator = tenant?.role === 'administrator'
+  const receptionist = tenant?.role === 'receptionist'
+  const defaultPage = receptionist ? 'orders' : 'shift'
   const staffMotivationEndpoint = tenant?.role === 'manager' ? crmApiPath('/staff-motivation') : undefined
-  const canCoordinateServiceShift = tenant?.role !== 'receptionist'
-  const canViewFinancials = !companyAdministrator && (enterprise !== 'service' || !['staff', 'receptionist'].includes(tenant?.role))
+  const canCoordinateServiceShift = !receptionist
+  const canViewFinancials = !receptionist && (enterprise !== 'service' || tenant?.role !== 'staff')
   const canManageCatalog = !tenant || ['owner', 'manager'].includes(tenant.role)
-  const canManagePayments = canViewFinancials
+  const canManageOperations = !tenant || branchOperationsRoles.includes(tenant.role)
+  const canManagePayments = canManageOperations
   const [data, setData] = useState({})
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -630,8 +645,9 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
   } : undefined
   const canConfigureProfile = service && (!tenant || ['owner', 'manager'].includes(tenant.role))
   const canManageBilling = !tenant && serviceSession?.canManageBilling === true
-  const pluginScope = tenant && canLoad ? `${tenant.companyPath}:${tenant.branch.id}:${tenant.user.id}` : null
-  const registry = useBranchPlugins(pluginScope, Boolean(tenant && (tenant.cachedSession || tenant.connectionOffline || offlineService.offline)))
+  const pluginScope = tenant && canLoad && !receptionist ? `${tenant.companyPath}:${tenant.branch.id}:${tenant.user.id}` : null
+  const pluginsOffline = Boolean(tenant && (tenant.cachedSession || tenant.connectionOffline || offlineService.offline))
+  const registry = useBranchPlugins(pluginScope, pluginsOffline)
   const cameraShiftPlugin = registry.data?.plugins.find(({ key }) => key === 'camera_monitoring')
   const legacyPluginRevision = registry.data?.plugins.filter(({ key }) => WORKSPACE_PLUGIN_KEYS.includes(key))
     .map(({ key, available, enabled }) => `${key}:${available}:${enabled}`).join(',')
@@ -645,6 +661,18 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
   const telephonyPlugin = registry.data?.plugins.find(({ key }) => key === 'telephony')
   const messengerPlugin = registry.data?.plugins.find(({ key }) => key === 'messenger')
   const websitePlugin = registry.data?.plugins.find(({ key }) => key === 'website_leads')
+  const dashboardPlugin = registry.data?.plugins.find(({ key }) => key === 'dashboard')
+  const dashboardEnabled = Boolean(communicationsWorkspace && dashboardPlugin?.available && dashboardPlugin.enabled &&
+    canOpenPage(tenant, MARKETING_DASHBOARD_PAGE))
+  const dashboard = useMarketingDashboard(dashboardEnabled ? pluginScope : null, { offline: pluginsOffline, canWrite: true })
+  const [dashboardSourceFilter, setDashboardSourceFilter] = useState('all')
+  const [dashboardStatusFilter, setDashboardStatusFilter] = useState('all')
+  const [dashboardProviderFilter, setDashboardProviderFilter] = useState(null)
+  const [dashboardCallFocus, setDashboardCallFocus] = useState(null)
+  const dashboardOpenedCall = useRef(null)
+  const clearDashboardCallFocus = useCallback((nonce) => {
+    setDashboardCallFocus((current) => current?.nonce === nonce ? null : current)
+  }, [])
   const sbpPlugin = registry.data?.plugins.find(({ key }) => key === 'sbp') ?? branchPlugins?.plugins?.sbp
   const sbpEnabled = !tenantWorkspace || ((sbpPlugin?.available ?? sbpPlugin?.allowed) === true && sbpPlugin.enabled === true)
   const dynamicSbp = sbpPlugin?.dynamicCheckout
@@ -689,22 +717,23 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
     setSelectedWebsiteLead(current => current?.scope === pluginScope && current.id === id ? null : current)
   }, [pluginScope])
   const noticeScope = service && canLoad && (tenant ? `company:${tenant.branch.id}:${tenant.user.id}` : `local:${serviceSession.role}`)
-  const telephonyScope = telephonyAvailable && canOpenPage(tenant, 'marketing-telephony') ? communicationScope : null
+  const telephonyScope = telephonyEnabled && canOpenPage(tenant, 'marketing-telephony') ? communicationScope : null
   const showMissedCall = useCallback(({ id, phone }) => {
     const notice = { id: ++sequence.current, callId: id, kind: 'telephony', title: 'Пропущенный звонок',
       body: formatStoredPhone(phone), icon: 'phone', fade: true }
     setToasts((previous) => [...previous.slice(-2), notice])
   }, [])
-  if (!mayReceiveCall && toasts.some(({ kind }) => kind === 'telephony')) {
-    setToasts(toasts.filter(({ kind }) => kind !== 'telephony'))
-  }
   const telephony = useServiceTelephony(telephonyScope, showMissedCall, {
     mayNotify: mayReceiveCall,
   })
+  const keepCallToast = ({ kind, callId }) => kind !== 'telephony'
+    || (mayReceiveCall && !telephony.resolvedMissedIds.has(callId))
+  if (!toasts.every(keepCallToast)) setToasts(toasts.filter(keepCallToast))
   const hasTelephony = Boolean(telephonyScope && telephony.configured && !telephony.demo)
+  const showDemoCalls = telephonyEnabled && telephony.demo
   const browserCalling = useServiceBrowserCalling(telephony.exolveConfigured && window.isSecureContext ? telephonyScope : null)
   const activeOutbound = pendingOutbound?.scope === telephonyScope ? pendingOutbound : null
-  const messengerScope = messengerAvailable && canOpenPage(tenant, 'messenger') ? communicationScope : null
+  const messengerScope = messengerEnabled && canOpenPage(tenant, 'messenger') ? communicationScope : null
   const mayReceiveMessenger = Boolean(tenant && messengerScope && messengerEnabled && messengerPlugin?.status === 'ready')
   const showNewMessengerUnread = useCallback((conversation, scope) => {
     const notice = { id: ++sequence.current, conversationId: conversation.id, title: 'Новое сообщение',
@@ -716,7 +745,15 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
       return { ...previous, items: [...other.slice(-2), notice] }
     })
   }, [])
-  const messenger = useServiceMessenger(messengerScope, { mayNotify: mayReceiveMessenger, onNewUnread: showNewMessengerUnread })
+  const dismissReadMessengerNotices = useCallback((readConversations, scope) => {
+    setMessengerNoticeState(previous => {
+      if (previous.scope !== scope || !previous.items.length) return previous
+      const items = previous.items.filter(item => !readConversations.has(item.conversationId))
+      return items.length < previous.items.length ? { ...previous, items } : previous
+    })
+  }, [])
+  const messenger = useServiceMessenger(messengerScope, { mayNotify: mayReceiveMessenger, onNewUnread: showNewMessengerUnread,
+    onReadConversations: dismissReadMessengerNotices })
   if (messengerNoticeState.scope !== messengerScope || ((!mayReceiveMessenger || messenger.accessDenied) &&
       (messengerNoticeState.items.length || messengerNoticeState.target))) {
     setMessengerNoticeState({ scope: messengerScope, items: [], target: null })
@@ -725,23 +762,30 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
   }
   const canManageMessengers = Boolean(messengerScope && canOpenPage(tenant, 'settings-messengers'))
   const hasMessenger = Boolean(messengerScope && !messenger.accessDenied && messenger.connections.length)
-  const canAccessPluginPage = useCallback((target, historyOnly = false) => {
+  const dashboardSources = dashboard && [
+    ...(websiteEnabled ? [{ source: 'website_leads' }] : []),
+    ...(telephonyEnabled ? [{ source: 'telephony' }] : []),
+    ...(messengerEnabled && !messenger.accessDenied ? [
+      { source: 'messenger' },
+      ...[...new Set([...messenger.connections.map(({ provider }) => provider),
+        ...dashboard.items.filter(({ source }) => source === 'messenger').map(({ provider }) => provider)].filter(Boolean))]
+        .map((provider) => ({ source: 'messenger', provider })),
+    ] : []),
+  ]
+  const canAccessPluginPage = useCallback((target) => {
     if (!canOpenPage(tenant, target)) return false
     if (!communicationsWorkspace && (communicationHistoryPages.has(target) || communicationSettingsPages.has(target))) return false
     if (target === PLUGINS_PAGE) return Boolean(tenant)
+    if (target === MARKETING_DASHBOARD_PAGE) return dashboardEnabled
     if (tenant && communicationSettingsPages.has(target) && registry.data?.canManage !== true) return false
     const settingKey = branchPluginSettingKey(target)
     if (settingKey) return Boolean(tenant && registry.data?.canManage && registry.data.plugins.some(({ key, available, enabled }) =>
       key === settingKey && available && enabled))
-    if (target === 'marketing-telephony') return telephonyAvailable && (telephonyEnabled || historyOnly)
-    if (target === 'settings-telephony') return telephonyAvailable
-    if (target === 'messenger') return messengerAvailable && (messengerEnabled || historyOnly)
-    if (target === 'settings-messengers') return messengerAvailable
-    if (target === 'marketing-requests') return websiteAvailable && (websiteEnabled || historyOnly)
-    if (target === 'settings-website-leads') return websiteAvailable
+    if (['marketing-telephony', 'settings-telephony'].includes(target)) return telephonyEnabled
+    if (['messenger', 'settings-messengers'].includes(target)) return messengerEnabled
+    if (['marketing-requests', 'settings-website-leads'].includes(target)) return websiteEnabled
     return true
-  }, [tenant, communicationsWorkspace, telephonyAvailable, telephonyEnabled, messengerAvailable, messengerEnabled,
-    websiteAvailable, websiteEnabled, registry.data])
+  }, [tenant, communicationsWorkspace, telephonyEnabled, messengerEnabled, websiteEnabled, dashboardEnabled, registry.data])
   const [approvalFeed, setApprovalFeed] = useState(null)
   const receiveApprovalNotices = useCallback((notices) => {
     setApprovalFeed({ scope: noticeScope, notices })
@@ -768,9 +812,15 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
   const communicationHistory = route.communicationHistory === true
   const requestedPluginSetting = branchPluginSettingKey(requestedPage)
   const workspacePage = requestedPage === MARKETING_PAGE
-    ? serviceMarketingPages.find(([target]) => canViewServicePage(target))?.[0] ?? 'shift'
-    : canAccessPluginPage(requestedPage, communicationHistory) ? requestedPage
-      : requestedPluginSetting && canOpenPage(tenant, 'settings') ? 'settings' : 'shift'
+    ? serviceMarketingPages.find(([target]) => canViewServicePage(target))?.[0] ?? defaultPage
+    : canAccessPluginPage(requestedPage) ? requestedPage
+      : requestedPluginSetting && canOpenPage(tenant, 'settings') ? 'settings' : defaultPage
+  useEffect(() => {
+    if (!receptionist || receptionistPages.has(requestedPage) || route.detailingOrderId !== undefined || detailingOpen) return
+    const hash = `#/${enterprise}/${defaultPage}`
+    if (window.location.hash === hash) return
+    window.history.replaceState(null, '', hash)
+  }, [receptionist, requestedPage, route.detailingOrderId, detailingOpen, enterprise, defaultPage])
   const page = detailingOpen ? 'intake' : workspacePage
   const pluginSetting = page === requestedPage ? requestedPluginSetting : null
   const pluginSettings = tenantWorkspace ? activeBranchPluginSettings(registry.data?.plugins,
@@ -946,16 +996,23 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
     }
   }
 
-  function navigate(nextEnterprise, nextPage, historyOnly = false) {
+  function navigate(nextEnterprise, nextPage, historyOnly = false, { fromDashboard = false, keepDashboardStatus = false, afterMove } = {}) {
     if (tenantEnterprise && nextEnterprise !== tenantEnterprise) return
-    const destination = enterprisePage(nextEnterprise, nextPage)
+    const target = receptionist && nextPage === 'shift' ? defaultPage : nextPage
+    const destination = enterprisePage(nextEnterprise, target)
     const historical = historyOnly === true && communicationHistoryPages.has(destination)
-    if (!canAccessPluginPage(nextPage, historical)) return
-    const next = { enterprise: nextEnterprise, page: destination, ...(historical && { communicationHistory: true }) }
+    if (!canAccessPluginPage(target)) return
+    const next = { enterprise: nextEnterprise, page: destination,
+      ...(historical && { communicationHistory: true }), ...(fromDashboard && { dashboardReturn: true }) }
+    function completeNavigation() {
+      if (!keepDashboardStatus && page !== MARKETING_DASHBOARD_PAGE && dashboardEnabled &&
+        [MARKETING_DASHBOARD_PAGE, MARKETING_PAGE].includes(destination)) setDashboardStatusFilter('all')
+      afterMove?.()
+    }
     if (nextEnterprise === 'wash') {
       const current = washPosition.current?.route
       if (current?.page === 'clients' && current.clientId && destination === 'clients') closeWashDetails(next)
-      else moveWash(next, { reset: true })
+      else moveWash(next, { reset: true, afterMove: completeNavigation })
       return
     }
     if (washDraftCheck.current?.edited) return
@@ -963,9 +1020,15 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
     if (nextEnterprise === 'service' && destination === 'settings-employee-payouts' && page !== destination) refreshWorkspace()
     setRoute(next)
     const hash = `#/${nextEnterprise}/${destination}`
-    const historyState = historical ? { communicationHistory: destination } : null
+    const historyState = {
+      communicationHistory: historical ? destination : undefined,
+      dashboardReturnPage: fromDashboard ? destination : undefined,
+    }
     if (window.location.hash !== hash) window.history.pushState(historyState, '', hash)
-    else if ((window.history.state?.communicationHistory === destination) !== historical) window.history.replaceState(historyState, '', hash)
+    else if ((window.history.state?.communicationHistory === destination) !== historical ||
+      (window.history.state?.dashboardReturnPage === destination) !== fromDashboard) {
+      window.history.replaceState({ ...window.history.state, ...historyState }, '', hash)
+    }
     if (enterprise !== nextEnterprise || !service || detailingOpen) setDialog(null)
     setWashCorrectionOrderId(null)
     setWashIntake(pauseWashIntake)
@@ -974,6 +1037,35 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
     setServiceSearchOpen(false)
     setWashSearchOpen(false)
     if (destination !== 'orders' || enterprise !== nextEnterprise) setFocusSearch(0)
+    completeNavigation()
+  }
+
+  function openDashboardSource(source, item) {
+    const target = dashboardSourcePages[source]
+    if (!dashboardEnabled || !target || !canViewServicePage(target)) return
+    function select() {
+      dashboardOpenedCall.current = source === 'telephony' ? item?.itemId : null
+      if (!item) return
+      if (source === 'website_leads') setSelectedWebsiteLead({ scope: pluginScope, id: item.itemId })
+      if (source === 'telephony') setDashboardCallFocus({ scope: pluginScope, id: item.itemId,
+        day: item.sourceCreatedAt ? moscowDate(item.sourceCreatedAt) : telephony.day, nonce: ++sequence.current })
+      if (source === 'messenger') {
+        const nonce = ++sequence.current
+        setMessengerNoticeState((previous) => previous.scope === messengerScope ? {
+          ...previous, target: { id: item.itemId, nonce },
+        } : previous)
+      }
+    }
+    navigate(enterprise, target, false, { fromDashboard: true, afterMove: select })
+  }
+
+  function returnToDashboard() {
+    navigate(enterprise, MARKETING_DASHBOARD_PAGE, false, { keepDashboardStatus: true, afterMove() {
+      if (dashboardOpenedCall.current && telephony.activeCall?.id === dashboardOpenedCall.current) telephony.dismissCall()
+      dashboardOpenedCall.current = null
+      setSelectedWebsiteLead(null)
+      setDashboardCallFocus(null)
+    } })
   }
 
   function dismissMessengerNotice(id) {
@@ -1904,7 +1996,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
     ? state?.orders.find(({ id }) => id === activeDialog.id) ?? (detailing ? null : activeDialog.savedOrder)
     : null
   const washOrder = !service ? dialogOrder : null
-  const washCorrectionOrder = washWorkspace && canManageCatalog && washCorrectionOrderId
+  const washCorrectionOrder = washWorkspace && canManageOperations && washCorrectionOrderId
     ? state?.orders.find(({ id }) => id === washCorrectionOrderId) ?? null : null
   const washLayer = washOrder ? 'wash-order' : service ? '' : {
     vehicle: 'wash-intake', services: 'wash-services',
@@ -2076,7 +2168,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
           canManageBilling={canManageBilling} onBody={openBodyWorkbench} tenantWorkspace={tenantWorkspace}
           workspaceLinks={workspaceLinks}
           updateNotice={<WashAppUpdate blocked={update.blocked} canReload={update.canReload} />}
-          accountControls={<ServiceNotifications key={noticeScope}
+          accountControls={!receptionist && <ServiceNotifications key={noticeScope}
             ready={Boolean(state)} showInbox={!detailingOpen} companyPath={tenant?.companyPath} backgroundUpdates={receiveWebsiteNotices}
             showWebsiteLeads={mayOpenWebsiteLead} onWebsiteUnread={receiveWebsiteUnread} websiteLeadReadId={websiteLeadReadId}
             onOpenOrder={(id) => { if (activeDialog?.id !== id) openOrder(id) }}
@@ -2144,15 +2236,15 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
             openPayment={activeDialog.openPayment}
             demoPayment={demoOrderPayment} paymentCapabilities={paymentCapabilities} terminalCheckout={terminalCheckout}
             sbpEnabled={orderSbpEnabled} sbpCheckout={sbpCheckout}
-            readOnly={activeDialog.readOnly} canManage={canManageCatalog || companyAdministrator}
-            canManagePayments={canManageCatalog} canViewPaymentDetails={canViewFinancials} onClose={closeWashOrder}
+            readOnly={activeDialog.readOnly} canManage={canManageOperations}
+            canManagePayments={canManagePayments} canViewPaymentDetails={canViewFinancials} onClose={closeWashOrder}
             onReportDraft={reportWashDraft} onRequestDiscard={requestWashDiscard}
             onIntake={openWashArrival}
             onSave={(fields) => saveOrder({ expectedUpdatedAt: washOrder.updatedAt, ...fields }, washOrder.id)}
             onPayment={(amount, method, requestId, options) => addPayment(washOrder.id, amount, method, requestId, options)}
             onEditPaymentMethod={(paymentId, method, version) => editWashPaymentMethod(washOrder.id, paymentId, method, version)}
-            onEditDeliveredServices={canManageCatalog ? (items, version) => editWashDeliveredServices(washOrder.id, items, version) : undefined}
-            onShowCorrections={canManageCatalog ? () => setWashCorrectionOrderId(washOrder.id) : undefined} />}
+            onEditDeliveredServices={canManageOperations ? (items, version) => editWashDeliveredServices(washOrder.id, items, version) : undefined}
+            onShowCorrections={canManageOperations ? () => setWashCorrectionOrderId(washOrder.id) : undefined} />}
           <WorkspacePages {...pageSurface}>
           {state && (page === PLUGINS_PAGE || pluginSetting) && <Suspense fallback={<CrmLoading label="Загрузка плагинов" />}>
             <BranchPluginSettings key={page} registry={registry} legacyRevision={legacyPluginRevision} enterprise={enterprise}
@@ -2161,10 +2253,22 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
               bays={state.bays} onNavigate={(target, historyOnly) => navigate(enterprise, target, historyOnly)}
               canOpen={canAccessPluginPage} onRefresh={refreshWorkspace} />
           </Suspense>}
+          {page === MARKETING_DASHBOARD_PAGE && dashboard && <Suspense fallback={<CrmLoading label="Загрузка дашборда" />}>
+            <MarketingDashboard key={pluginScope} dashboard={dashboard} sources={dashboardSources}
+              sourceFilter={dashboardSourceFilter} onSourceFilterChange={setDashboardSourceFilter}
+              statusFilter={dashboardStatusFilter} onStatusFilterChange={setDashboardStatusFilter}
+              providerFilter={dashboardProviderFilter} onProviderFilterChange={setDashboardProviderFilter}
+              onOpen={(item) => openDashboardSource(item.source, item)} onOpenSource={openDashboardSource} />
+          </Suspense>}
+          {dashboard && route.dashboardReturn && communicationHistoryPages.has(page) &&
+            <div className="crm-dashboard-return">
+              <button type="button" className="btn ghost" onClick={returnToDashboard}><Icon name="chevLeft" size={17} />К дашборду</button>
+            </div>}
           {['marketing-requests', 'settings-website-leads'].includes(page) && websiteAvailable &&
             <Suspense fallback={<CrmLoading label="Загрузка заявок" />}>
               <WebsiteLeads key={`${pluginScope}:${page}`} settings={page === 'settings-website-leads'} canManage={registry.data?.canManage === true}
-                canWrite enabled={websitePlugin?.status === 'ready'}
+                enabled={websitePlugin?.status === 'ready'}
+                dashboard={websiteEnabled ? dashboard : null}
                 openRequest={selectedWebsiteLead?.scope === pluginScope ? selectedWebsiteLead : null}
                 onLeadViewed={readWebsiteLead} onLeadDismissed={dismissWebsiteLead}
                 onOpenSettings={!communicationHistory && canViewServicePage('settings-website-leads') ? () => navigate(enterprise, 'settings-website-leads') : undefined}
@@ -2177,6 +2281,8 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                   conversations={messenger.conversations} connections={messenger.connections} unread={messenger.unread}
                   openConversation={messengerNoticeState.scope === messengerScope && !messenger.accessDenied ? messengerNoticeState.target : null}
                   channelOffsets={messenger.channelOffsets} accountOffsets={messenger.accountOffsets}
+                  dashboard={messengerEnabled && !messenger.accessDenied ? dashboard : null}
+                  showDemoConversations={messengerEnabled && messenger.connections.some(({ demo }) => demo === true)}
                   readOnly={tenant ? communicationHistory || messenger.readOnly || messengerPlugin?.status !== 'ready' : false}
                   showConnectionPrompt={messengerEnabled && !communicationHistory && !messenger.accessDenied}
                   onOpenSettings={canManageMessengers && canViewServicePage('settings-messengers')
@@ -2187,18 +2293,22 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
           )}
           {state && communicationsWorkspace && page === 'marketing-telephony' && <Suspense fallback={<CrmLoading label="Загрузка телефонии" />}>
             <ServiceTelephonyPage calls={telephony.calls} clients={state.clients} day={telephony.day} onDayChange={telephony.setDay}
-              configured={hasTelephony} loading={telephony.loading} syncError={telephony.syncError}
+              configured={hasTelephony || showDemoCalls} loading={telephony.loading} syncError={telephony.syncError}
+              showDemoCalls={showDemoCalls}
               settingsHref={`#/${enterprise}/settings-telephony`}
               onOpenSettings={!communicationHistory && canViewServicePage('settings-telephony')
                 ? () => navigate(enterprise, 'settings-telephony') : undefined}
               onOpenCall={telephony.openCall} onBook={bookFromCall}
+              dashboard={telephonyEnabled ? dashboard : null}
+              focusCall={dashboard && dashboardCallFocus?.scope === pluginScope ? dashboardCallFocus : null}
+              onFocusCallHandled={clearDashboardCallFocus}
               onDial={dialJournalCall} dialing={Boolean(activeOutbound)}
               historyOnly={communicationHistory || !telephonyEnabled} canCall={canCallJournal} />
           </Suspense>}
           {state && detailingOpen && (activeDialog.id && !dialogOrder
             ? <section className="crm-panel crm-state">
                 <h2>Заказ-наряд не найден</h2>
-                <button type="button" className="btn ghost" onClick={closeDetailingOrder}>Главное</button>
+                <button type="button" className="btn ghost" onClick={closeDetailingOrder}>Главная</button>
               </section>
             : <Suspense fallback={<CrmLoading label="Загрузка приёмки" />}><ConfirmActionProvider>
                 <DetailingIntake key={activeDialog.key} state={state} order={dialogOrder} preset={activeDialog.preset} draft={activeDialog.draft}
@@ -2206,16 +2316,17 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                   recoveryScope={recoveryScope} recoveryUserId={offlineUser}
                   workspaceRevision={detailWorkspaceRevision}
                   initialTab={activeDialog.documentType ? 'documents' : 'order'} initialDocumentType={activeDialog.documentType}
-                  canViewFinancials={canViewFinancials} canManagePayments={canManagePayments} canVoidPayments={canManageCatalog}
+                  canViewFinancials={canViewFinancials} canManagePayments={canManagePayments} canVoidPayments={canManageOperations}
+                  canViewPayroll={canManageCatalog} canUseStock={!receptionist}
                   canCoordinateServiceShift={canCoordinateServiceShift}
                   paymentCapabilities={paymentCapabilities} terminalCheckout={terminalCheckout} sbpCheckout={sbpCheckout}
                   sbpEnabled={orderSbpEnabled} staticSbpVersion={staticSbpVersion} demoPayment={demoOrderPayment}
                   onCallPhone={telephonyOperational && hasTelephony ? dialServicePhone : undefined}
                   getOutgoingCall={hasTelephony ? outgoingServiceCall : undefined}
                   readOnly={activeDialog.readOnly} offline={offlineService.offline} offlineService={offlineService.enabled ? offlineService : undefined}
-                  canHandoffInspection={branchOperationsRoles.includes(tenant?.role)}
+                  canHandoffInspection={inspectionHandoffRoles.includes(tenant?.role)}
                   onSave={saveOrder} onPayment={addPayment} onBack={closeDetailingOrder}
-                  onDeleteOrder={canManageCatalog ? deleteOrder : undefined}
+                  onDeleteOrder={canManageOperations ? deleteOrder : undefined}
                   onSaved={(order) => {
                     if (route.detailingOrderId === null) {
                       window.history.replaceState(null, '', `#/detailing/intake/${encodeURIComponent(order.id)}`)
@@ -2235,7 +2346,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
               : <>
                 <WashShift state={state} onOpenOrder={openOrder} onNewOrder={() => openWashIntake()}
                   onResumeIntake={savedWashIntake ? resumeWashIntake : undefined}
-                  onOpenSales={canManageCatalog ? () => setWashSalesOpen(true) : undefined} />
+                  onOpenSales={canManageOperations ? () => setWashSalesOpen(true) : undefined} />
                 {washSalesOpen && !washLayer && <WashRetailSale inventory={state.inventory}
                   onCreate={createWashSale} onClose={() => setWashSalesOpen(false)} />}
               </>}
@@ -2253,30 +2364,30 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                 onOpenOrder={openOrder} onNewOrder={openWashIntake}
                 onQuickBooking={(fields) => saveOrder(fields)} />)}
           {state && page === 'orders' && <JournalPage enterprise={enterprise} state={state} onOpenOrder={openOrder} onNewOrder={service ? openNewOrder : undefined}
-            focusSearch={focusSearch} canViewFinancials={canViewFinancials}
+            focusSearch={focusSearch} canViewFinancials={canViewFinancials} canViewProfit={canManageCatalog && canViewFinancials}
             washFilters={washJournalFilters} onWashFilters={setWashJournalFilters}
-            onShowWashCorrections={washWorkspace && canManageCatalog ? (order) => setWashCorrectionOrderId(order.id) : undefined} />}
+            onShowWashCorrections={washWorkspace && canManageOperations ? (order) => setWashCorrectionOrderId(order.id) : undefined} />}
           {state && service && Object.hasOwn(SERVICE_INVENTORY_PAGES, page) && <InventoryPage key={searchLanding?.key ?? page}
             inventory={state.inventory} organizations={state.organizations} searchTarget={searchLanding} detailing={detailing}
             section={SERVICE_INVENTORY_PAGES[page]}
             onSectionChange={(section) => navigate('service', Object.keys(SERVICE_INVENTORY_PAGES).find((target) => SERVICE_INVENTORY_PAGES[target] === section))}
-            canManage={canViewFinancials} canManageCosts={canViewFinancials}
+            canManage={canManageOperations} canManageCosts={canViewFinancials}
             onOpenOrder={openOrder}
-            onSaveWarehouse={(fields, id) => changeInventory('warehouses', fields, id)}
+            onSaveWarehouse={canManageCatalog ? (fields, id) => changeInventory('warehouses', fields, id) : undefined}
             onSaveProduct={(fields, id) => changeInventory('products', fields, id)}
             onDeleteWarehouse={canManageCatalog ? (id) => deleteInventory('warehouses', id) : undefined}
-            onDeleteProduct={canManageCatalog ? (id) => deleteInventory('products', id) : undefined}
+            onDeleteProduct={canManageOperations ? (id) => deleteInventory('products', id) : undefined}
             onMove={(fields) => changeInventory('movements', fields)}
-            onSupplierReturn={canManageCatalog && canViewFinancials ? returnInventoryToSupplier : undefined}
-            onInventoryCount={canManageCatalog && canViewFinancials ? countInventory : undefined} />}
+            onSupplierReturn={canManageOperations ? returnInventoryToSupplier : undefined}
+            onInventoryCount={canManageOperations ? countInventory : undefined} />}
           {state?.inventory && washWorkspace && Object.hasOwn(WASH_INVENTORY_PAGES, page) &&
             <InventoryPage key={searchLanding?.key ?? page} enterprise="wash" inventory={state.inventory} searchTarget={searchLanding}
               section={WASH_INVENTORY_PAGES[page]} onSectionChange={(section) => navigate('wash', section === 'movements' ? 'inventory-movements' : 'inventory')}
-              canManage={canManageCatalog} canManageCosts={canViewFinancials} onOpenOrder={openOrder}
-              onSaveWarehouse={(fields, id) => changeInventory('warehouses', fields, id)}
+              canManage={canManageOperations} canManageCosts={canViewFinancials} onOpenOrder={openOrder}
+              onSaveWarehouse={canManageCatalog ? (fields, id) => changeInventory('warehouses', fields, id) : undefined}
               onSaveProduct={(fields, id) => changeInventory('products', fields, id)}
               onDeleteWarehouse={canManageCatalog ? (id) => deleteInventory('warehouses', id) : undefined}
-              onDeleteProduct={canManageCatalog ? (id) => deleteInventory('products', id) : undefined}
+              onDeleteProduct={canManageOperations ? (id) => deleteInventory('products', id) : undefined}
               onMove={(fields) => changeInventory('movements', fields)} />}
           {state && page === 'clients' && <ClientsPage key={service ? searchLanding?.key ?? page : page} searchTarget={searchLanding}
             enterprise={enterprise} state={state} onOpenOrder={openOrder} onNewOrder={washWorkspace ? undefined : openNewOrder}
@@ -2285,27 +2396,22 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
             washClientId={route.clientId} onOpenWashClient={openWashClient}
             onCloseWashClient={() => closeWashDetails({ enterprise: 'wash', page: 'clients' })}
             onOrganizations={service ? () => navigate('service', 'organizations') : undefined}
-            onDeleteClient={canManageCatalog ? deleteClient : undefined}
-            onSaveClient={service || canManageCatalog || companyAdministrator ? saveClient : undefined} />}
+            onDeleteClient={canManageOperations ? deleteClient : undefined}
+            onSaveClient={service || canManageOperations ? saveClient : undefined} />}
           {state && service && page === 'organizations' && (
             <Suspense fallback={<CrmLoading label="Загрузка организаций" />}>
               <OrganizationsPage key={searchLanding?.key ?? page} searchTarget={searchLanding}
                 organizations={state.organizations} clients={state.clients} onSave={saveOrganization}
-                onDelete={canManageCatalog ? deleteOrganization : undefined}
+                onDelete={canManageOperations ? deleteOrganization : undefined}
                 onLinkCar={(id, organizationId) => saveClient({ organizationId }, id)} onBack={() => navigate('service', 'clients')} />
             </Suspense>
           )}
           {state && page === 'finance' && <Suspense fallback={<CrmLoading label="Загрузка финансов" showLabel={!service} />}>
             <FinancePage key={searchLanding?.key ?? page} searchTarget={searchLanding}
-              enterprise={enterprise} state={state} onAddExpense={addExpense} sbpEnabled={sbpEnabled} />
+              enterprise={enterprise} state={state} onAddExpense={canManageOperations ? addExpense : undefined} showPayrollDetails={!companyAdministrator}
+              cardEnabled={terminalCheckoutEnabled} sbpEnabled={orderSbpEnabled} />
           </Suspense>}
-          {state && companyAdministrator && page === (service ? 'settings-employee-motivations' : 'settings-staff') &&
-            <Suspense fallback={<CrmLoading label="Загрузка мотивации" />}>
-              <BranchStaffMotivation endpoint={crmApiPath('/staff-motivation')} enterprise={enterprise}
-                onBack={() => navigate(enterprise, service ? 'shift' : 'settings')}
-                backLabel={service ? 'На главную' : 'К настройкам'} onChanged={refreshWorkspace} />
-            </Suspense>}
-          {state && !service && !(companyAdministrator && page === 'settings-staff') && page !== PLUGINS_PAGE &&
+          {state && !service && page !== PLUGINS_PAGE &&
             (page === 'settings' || Object.hasOwn(WASH_SETTINGS_SECTIONS, page)) && (
             page === 'settings-organization'
               ? <WashOrganizationSettings branch={tenant?.branch} hours={state.washHours}
@@ -2313,7 +2419,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                 onBack={() => navigate('wash', 'settings')} />
               : washWorkspace && page === 'settings-staff'
               ? <WashEmployees key={searchLanding?.key ?? page} state={state} searchTarget={searchLanding}
-                onBack={() => navigate('wash', 'settings')} canViewFinancials={canViewFinancials} onOpenOrder={openOrder}
+                onBack={() => navigate('wash', 'settings')} canViewFinancials={canManageCatalog && canViewFinancials} onOpenOrder={openOrder}
                 staffAppBranchId={canManageCatalog ? tenant?.branch.id : undefined} onStaffAccessSaved={toast}
                 onSaveEmployee={canManageCatalog ? (fields, id) => saveCatalog('employees', fields, id) : undefined}
                 onSaveAccrual={canManageCatalog && canViewFinancials ? saveStaffAccrual : undefined}
@@ -2332,27 +2438,24 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                   <Icon name="chevLeft" size={16} />К настройкам
                 </button>
                 <WashCatalogSettings key={searchLanding?.key ?? page} section={WASH_SETTINGS_SECTIONS[page].kind}
-                  searchTarget={searchLanding} state={state} onSave={saveWashSetup} />
+                  searchTarget={searchLanding} state={state} onSave={canManageCatalog ? saveWashSetup : undefined} />
               </>
               : <WashSettingsPage key={searchLanding?.key ?? page} page={page} sections={{
                 ...Object.fromEntries(Object.entries(WASH_SETTINGS_SECTIONS).filter(([target]) => canOpenPage(tenant, target))),
                 ...Object.fromEntries(pluginSettings.map(({ page, title, icon }) => [page, { title, icon }])),
                 ...(canAccessPluginPage(PLUGINS_PAGE) && WASH_PLUGIN_SETTINGS),
-                ...(companyAdministrator && canOpenPage(tenant, 'settings-staff') && {
-                  'settings-staff': { ...WASH_SETTINGS_SECTIONS['settings-staff'], title: 'Мотивация сотрудников' },
-                }),
               }} state={state}
-                searchTarget={searchLanding} onSave={saveCatalog}
-                bayEditor={page === 'settings-posts' && canManageWashBays(tenant) &&
+                searchTarget={searchLanding} onSave={canManageCatalog ? saveCatalog : undefined}
+                bayEditor={page === 'settings-posts' && tenantWorkspace &&
                   <BranchWorkplaces endpoint={crmApiPath('/workplaces')} searchTarget={searchLanding}
-                    onSaved={refreshWorkspace} showHeading={false} />}
+                    onSaved={refreshWorkspace} showHeading={false} readOnly={!canManageCatalog} />}
                 onNavigate={(target) => navigate('wash', target)} canEditBays={!tenantWorkspace}>
                 {page === 'settings' && canManageCatalog && <AppearanceControl theme={theme} onThemeChange={changeTheme} />}
               </WashSettingsPage>
           )}
           {state && service && page === 'catalog' && <ServiceCatalogPage key={searchLanding?.key ?? page} searchTarget={searchLanding}
             normalizeServiceNumbers={!detailing}
-            state={state} onSave={saveCatalog} onDelete={canManageCatalog ? deleteCatalogEntry : undefined}
+            state={state} onSave={canManageCatalog ? saveCatalog : undefined} onDelete={canManageCatalog ? deleteCatalogEntry : undefined}
             onReorder={canManageCatalog ? (body) => changeCatalog('reorder', { method: 'POST', body }) : undefined}
             onDuplicate={canManageCatalog ? (body) => changeCatalog('duplicate', { method: 'POST', body }, 'Копия добавлена') : undefined}
             onBack={() => navigate('service', 'settings')} />}
@@ -2363,15 +2466,15 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
                 <button type="button" className="btn ghost" onClick={() => navigate('service', 'settings')}>К настройкам</button>
               </section>)}
           {state && (service || washWorkspace && communicationSettingsPages.has(page)) && SERVICE_SETTINGS_PAGES.includes(page) &&
-            !(companyAdministrator && page === 'settings-employee-motivations') &&
             !['catalog', 'billing-admin', 'settings-website-leads', PLUGINS_PAGE].includes(page) &&
             <ServiceSettingsPage key={searchLanding?.key ?? page} page={page} state={state} searchTarget={searchLanding}
-              currentEmployee={tenant?.directoryEmployeeId ? { id: tenant.directoryEmployeeId, role: tenant.role } : undefined}
-              onSave={saveCatalog} onSaveStaff={saveStaff} onDeleteStaffGroup={canManageCatalog ? deleteStaffGroup : undefined}
+              onSave={canManageCatalog ? saveCatalog : undefined}
+              onSaveStaff={canManageCatalog ? saveStaff : undefined} onDeleteStaffGroup={canManageCatalog ? deleteStaffGroup : undefined}
               onSaveAccrual={canManageCatalog && canViewFinancials ? saveStaffAccrual : undefined}
               onSettlePayroll={canManageCatalog && canViewFinancials ? settleStaffPayroll : undefined}
               staffMotivationEndpoint={staffMotivationEndpoint} onStaffMotivationChanged={refreshWorkspace}
-              onSaveProfile={saveEnterpriseProfile} onDeleteIssuerCompany={canManageCatalog ? deleteIssuerCompany : undefined} onOpenOrder={openOrder}
+              onSaveProfile={canManageCatalog ? saveEnterpriseProfile : undefined}
+              onDeleteIssuerCompany={canManageCatalog ? deleteIssuerCompany : undefined} onOpenOrder={openOrder}
               detailing={detailing} staffAppBranchId={canManageCatalog && (detailing || tenant?.branch.enterprise === 'service') ? tenant?.branch.id : undefined}
               onStaffAccessSaved={toast}
               onWorkplacesSaved={refreshWorkspace}
@@ -2381,7 +2484,7 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
               onTelephonyConnectionChange={telephony.refresh}
               browserCalling={telephonyOperational && telephony.exolveConfigured && window.isSecureContext ? browserCalling : undefined}
               documentSetup={documentSetup} onReturnToOrder={documentSetup ? returnToOrderDocuments : undefined}
-              onSaveWarehouse={(fields, id) => changeInventory('warehouses', fields, id)}
+              onSaveWarehouse={canManageCatalog ? (fields, id) => changeInventory('warehouses', fields, id) : undefined}
               onDeleteWarehouse={canManageCatalog ? (id) => deleteInventory('warehouses', id) : undefined}
               canManageBilling={canManageBilling} tenantWorkspace={tenantWorkspace} canListSetting={canViewServicePage} pluginSettings={pluginSettings}
               appearanceControl={<AppearanceControl theme={theme} onThemeChange={changeTheme} />}
@@ -2404,6 +2507,8 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
         anchorRef={searchButton} canOpenPage={canSearchPage} onSelect={openSearchResult} onClose={() => setServiceSearchOpen(false)} />}
       {communicationsWorkspace && state && telephony.activeCall && <Suspense fallback={null}>
         <ServiceIncomingCall key={telephony.activeCall.id} call={telephony.activeCall} clients={state.clients} orders={state.orders}
+          dashboard={telephonyEnabled && !communicationHistory ? dashboard : null}
+          showDemoCalls={showDemoCalls}
           onBook={bookFromCall} suspended={Boolean(callBooking)} onOpenOrder={service ? openServiceBookingOrder : openOrder}
           onAddClient={service ? setCallContact : undefined}
           onCallBack={canCallJournal(telephony.activeCall) ? dialJournalCall : undefined} dialing={Boolean(activeOutbound)}
@@ -2452,12 +2557,13 @@ export default function App({ tenant = null, sessionError = '', onDismissSession
           initialStatus={activeDialog.initialStatus} initialDocumentType={activeDialog.documentType} preset={activeDialog.preset}
           onConfigureProfile={canConfigureProfile ? configureOrderDocuments : undefined}
           readOnly={activeDialog.readOnly}
-          onAuthorizeEdit={service && canViewFinancials ? authorizeOrderEdit : undefined}
-          onDeleteOrder={service && canManageCatalog ? deleteOrder : undefined}
+          onAuthorizeEdit={service && canManageOperations ? authorizeOrderEdit : undefined}
+          onDeleteOrder={service && canManageOperations ? deleteOrder : undefined}
           onCallPhone={telephonyOperational && hasTelephony ? dialServicePhone : undefined} getOutgoingCall={hasTelephony ? outgoingServiceCall : undefined}
           canViewFinancials={canViewFinancials} canManagePayments={canManagePayments} canCoordinateServiceShift={canCoordinateServiceShift}
+          canViewPayroll={canManageCatalog} canUseStock={!receptionist}
           canInspectVehicle={tenant?.branch.enterprise === 'service'}
-          canHandoffInspection={tenant?.branch.enterprise === 'service' && branchOperationsRoles.includes(tenant.role)}
+          canHandoffInspection={tenant?.branch.enterprise === 'service' && inspectionHandoffRoles.includes(tenant.role)}
           offlineService={service && offlineService.enabled ? offlineService : undefined}
           lookupUserId={offlineUser}
           onOperationalOrderUpdate={(record) => { setCollection('orders', record); setReload((value) => value + 1) }}

@@ -18,7 +18,10 @@ function safePaymentLink(value, provider = 'tbank') {
     const url = new URL(value)
     if (url.username || url.password || url.hash || url.href.length > 2_048) return null
     if (provider === 'yookassa' && url.origin === 'https://yoomoney.ru' && /^\/checkout\/payments\/sbp\/?$/.test(url.pathname)) return url.href
-    if (['tbank', 'alfa'].includes(provider) && url.origin === 'https://qr.nspk.ru' && /^\/[A-Za-z\d_-]{12,128}$/.test(url.pathname)) return url.href
+    if (provider === 'vtb' && ['https://qr.nspk.ru', 'https://nspk.ru', 'https://cbrpay.ru'].includes(url.origin) &&
+      /^\/[A-Z0-9]{32}$/.test(url.pathname)) return url.href
+    if (['tbank', 'alfa', 'tochka', 'sber'].includes(provider) &&
+      url.origin === 'https://qr.nspk.ru' && /^\/[A-Za-z\d_-]{12,128}$/.test(url.pathname)) return url.href
   } catch { /* No usable link for this operation. */ }
   return null
 }

@@ -14,7 +14,7 @@ function submission(overrides = {}) {
     message: 'Хочу записаться', consentVersion: websiteLeadConsentVersion, ...overrides };
 }
 
-test('public form broadcasts within its branch and keeps read state separate per user', () => {
+test('public form broadcasts and synchronizes the first read within its branch', () => {
   const db = new DatabaseSync(':memory:');
   let enabled = true;
   let changes = 0;
@@ -39,11 +39,13 @@ test('public form broadcasts within its branch and keeps read state separate per
   assert.deepEqual(leads.notices(scope, 'other'), [notice]);
   leads.markNoticesRead(second, 'other', [notice.id]);
   assert.equal(leads.notices(scope, 'other')[0].readAt, null);
-  leads.markNoticesRead(scope, 'other', [notice.id]);
-  assert.ok(leads.notices(scope, 'other')[0].readAt);
-  assert.equal(leads.notices(scope, 'receiver')[0].readAt, null);
-  leads.markNoticesRead(scope, 'receiver', [notice.id]);
-  assert.ok(leads.notices(scope, 'receiver')[0].readAt);
+  const firstRead = '2026-12-11T13:00:00.000Z';
+  leads.markNoticesRead(scope, 'other', [notice.id], firstRead);
+  assert.equal(leads.notices(scope, 'other')[0].readAt, firstRead);
+  assert.equal(leads.notices(scope, 'receiver')[0].readAt, firstRead);
+  assert.equal(leads.notices(scope, 'new-staff-account')[0].readAt, firstRead);
+  leads.markNoticesRead(scope, 'receiver', [notice.id], '2026-12-11T13:02:00.000Z');
+  assert.equal(leads.notices(scope, 'receiver')[0].readAt, firstRead);
 
   enabled = false;
   assert.deepEqual(post(initial), { accepted: true });

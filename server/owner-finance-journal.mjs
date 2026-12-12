@@ -70,9 +70,9 @@ function newestExpenseFirst(left, right) {
   return Number(leftPayroll) - Number(rightPayroll) || left.id.localeCompare(right.id);
 }
 
-function readJournal(workspaces, tenantId, query, now, readBranchRows, expenseCategory, members = []) {
+function readJournal(workspaces, tenantId, query, now, readBranchRows, expenseCategory, members = [], scope) {
   const range = reportRange(query, now);
-  const { branchId, branches, selectedBranches } = reportBranchScope(workspaces, tenantId, query);
+  const { branchId, branches, selectedBranches } = reportBranchScope(workspaces, tenantId, query, scope?.branchIds);
   const { page, pageSize, offset, through } = reportPagination(query);
   const rows = [];
   const categoryTotals = expenseCategory === undefined ? null
@@ -96,7 +96,8 @@ function readJournal(workspaces, tenantId, query, now, readBranchRows, expenseCa
         amountKopecks += row.amountKopecks;
       }
       if (categoryTotals) {
-        const payouts = branchJournal(database, enterprise, branch.id, accounts.get(branch.id), null, range, null, expenseCategory ? 0 : through);
+        const employeeIds = scope?.employeeIdsByBranch.get(branch.id) ?? (scope ? new Set() : undefined);
+        const payouts = branchJournal(database, enterprise, branch.id, accounts.get(branch.id), null, range, null, expenseCategory ? 0 : through, employeeIds);
         if (payouts) {
           categoryTotals.payroll.count += payouts.count;
           categoryTotals.payroll.amountKopecks += payouts.amountKopecks;
@@ -122,20 +123,20 @@ function readJournal(workspaces, tenantId, query, now, readBranchRows, expenseCa
   };
 }
 
-export function readOwnerIncomeJournal(workspaces, tenantId, query, now = new Date()) {
+export function readOwnerIncomeJournal(workspaces, tenantId, query, now = new Date(), scope) {
   return readJournal(workspaces, tenantId, query, now, (database, enterprise, branchId) =>
-    orderRows(database, enterprise, branchId, 'payments'));
+    orderRows(database, enterprise, branchId, 'payments'), undefined, [], scope);
 }
 
-export function readOwnerRefundJournal(workspaces, tenantId, query, now = new Date()) {
+export function readOwnerRefundJournal(workspaces, tenantId, query, now = new Date(), scope) {
   return readJournal(workspaces, tenantId, query, now, (database, enterprise, branchId) =>
-    orderRows(database, enterprise, branchId, 'refunds'));
+    orderRows(database, enterprise, branchId, 'refunds'), undefined, [], scope);
 }
 
-export function readOwnerExpenseJournal(workspaces, tenantId, query, now = new Date(), members = []) {
+export function readOwnerExpenseJournal(workspaces, tenantId, query, now = new Date(), members = [], scope) {
   const [category = '', extra] = query.getAll('category');
   if (extra !== undefined || !['', 'purchases', 'other'].includes(category)) {
     throw new RequestError(400, 'Выберите категорию расходов.');
   }
-  return readJournal(workspaces, tenantId, query, now, expenseRows, category, members);
+  return readJournal(workspaces, tenantId, query, now, expenseRows, category, members, scope);
 }

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { createExolveConnection } from './exolve-connection.mjs';
 import { createExolveWorkspaceRoute } from './exolve-workspace-route.mjs';
 import { sendRequestError } from './http.mjs';
+import { RequestError } from './orders.mjs';
 
 const testKey = 'abcdefghijklmn_fixture_exolve';
 const result = { authentication: 'verified', capabilities: [], numbers: [] };
@@ -19,6 +20,11 @@ test('production Exolve route keeps management separate and reauthorizes before 
   let actor = { editScope: 'branch-a:tenant-user', canUseTelephony: true, canManageTelephony: false };
   let verifiedKey;
   let revoke = false;
+  let enabled = true;
+  const branchPlugins = {
+    requireAvailable: () => ({ status: enabled ? 'needs_setup' : 'disabled' }),
+    requireEnabled() { if (!enabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED'); },
+  };
   const route = createExolveWorkspaceRoute(db, ':memory:', 'service', {
     production: true,
     async inspect(key) {
@@ -31,7 +37,7 @@ test('production Exolve route keeps management separate and reauthorizes before 
   const listener = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     const handler = request.headers['x-test-enterprise'] === 'wash' ? wash : route;
-    const auth = { tenant: request.headers['x-test-legacy'] !== '1', requireServiceSession: () => actor };
+    const auth = { tenant: request.headers['x-test-legacy'] !== '1', requireServiceSession: () => actor, branchPlugins };
     try { await handler.handle(request, response, url, auth); }
     catch (error) { sendRequestError(response, error); }
   });
@@ -46,13 +52,22 @@ test('production Exolve route keeps management separate and reauthorizes before 
   assert.equal((await fetch(`${base}/connection`)).status, 403);
   assert.equal((await inspect()).status, 403);
   assert.equal(verifiedKey, undefined);
-  assert.deepEqual(await (await fetch(`${base}/calls`)).json(), { configured: false, connectedAt: null, calls: [], liveEnabled: false });
+  assert.deepEqual(await (await fetch(`${base}/calls`)).json(), { configured: false, connectedAt: null, calls: [], liveEnabled: false, receivesNotifications: false });
   const washRequest = (path) => fetch(`${base}/${path}`, { headers: { 'x-test-enterprise': 'wash' } });
   assert.equal((await washRequest('connection')).status, 403);
-  assert.deepEqual(await (await washRequest('calls')).json(), { configured: false, connectedAt: null, calls: [], liveEnabled: false });
+  assert.deepEqual(await (await washRequest('calls')).json(), { configured: false, connectedAt: null, calls: [], liveEnabled: false, receivesNotifications: false });
   assert.equal((await fetch(`${base}/calls`, { headers: { 'x-test-legacy': '1' } })).status, 404);
 
   actor = { ...actor, canManageTelephony: true };
+  enabled = false;
+  for (const response of await Promise.all([inspect(), fetch(`${base}/connection`), fetch(`${base}/events/settings`),
+    fetch(`${base}/connection/refresh`, { method: 'POST' })])) {
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).code, 'BRANCH_PLUGIN_DISABLED');
+  }
+  assert.equal(verifiedKey, undefined);
+  assert.equal((await fetch(`${base}/calls`)).status, 200);
+  enabled = true;
   revoke = true;
   assert.equal((await inspect()).status, 403);
   assert.equal(verifiedKey, testKey);

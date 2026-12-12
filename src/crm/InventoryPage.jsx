@@ -573,7 +573,7 @@ export default function InventoryPage({ inventory, organizations = [], enterpris
               <option value="">Все склады</option>
               {warehouses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </Select>
-            {warehouse && canManage && <button type="button" className="btn ghost crm-inventory-icon" aria-label="Редактировать склад" title="Редактировать склад"
+            {warehouse && canManage && onSaveWarehouse && <button type="button" className="btn ghost crm-inventory-icon" aria-label="Редактировать склад" title="Редактировать склад"
               onClick={() => setEditor({ mode: 'warehouse', record: warehouse })}><Icon name="pencil" size={17} /></button>}
           </div>}
           {tab === 'movements' && (

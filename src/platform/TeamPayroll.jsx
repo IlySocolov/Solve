@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { requestCrm } from '../crm/data.js'
-import { moneyLabel } from './adminApi.js'
+import { moneyLabel, tenantRoles } from './adminApi.js'
+import TenantSelect from './TenantSelect.jsx'
 import './team-payroll.css'
 
 const payrollFields = [
@@ -125,16 +126,20 @@ function RecordPayout({ manager, branch, readRevision, unavailable, onRecord }) 
   </div>
 }
 
-function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, readRevision, unavailable, onRecord }) {
+function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, onManageMember, readRevision, unavailable, onRecord }) {
   const linkedBranches = manager.branches.filter(({ employeeId }) => employeeId)
   const amountKopecks = linkedBranches.reduce((sum, branch) => sum + branch.amountKopecks, 0)
   return <li className="tc-team-payroll-manager">
     <header>
       <div className="tc-team-payroll-identity">
         <h3>{manager.name}</h3>
-        {onOpenHistory && <button className="tc-button tc-team-payroll-history" type="button"
-          aria-label={`История выплат · ${manager.name}`} onClick={() => onOpenHistory(`member:${manager.memberId}`)}>
-          История выплат
+        {manager.role && <small className="tc-muted">{manager.role === 'executor' ? 'Исполнитель' : tenantRoles[manager.role]}</small>}
+        {(manager.email || manager.phone) && <small className="tc-muted">{[manager.email, manager.phone].filter(Boolean).join(' · ')}</small>}
+        {onManageMember && manager.memberId && linkedBranches.length > 0 && <button className="tc-button" type="button"
+          aria-label={`График и мотивация · ${manager.name}`} onClick={() => onManageMember(manager)}>График и мотивация</button>}
+        {onOpenHistory && linkedBranches.length > 0 && <button className="tc-button tc-team-payroll-history" type="button"
+          aria-label={`Начисления и выплаты · ${manager.name}`} onClick={() => onOpenHistory(manager.employeeKey ?? `member:${manager.memberId}`)}>
+          Начисления и выплаты
         </button>}
       </div>
       {manager.branches.length > 1 && linkedBranches.length > 0 && <dl className="tc-team-payroll-total">
@@ -157,8 +162,13 @@ function ManagerPayroll({ manager, canRecord, canLink, onLink, onOpenHistory, re
   </li>
 }
 
-export default function TeamPayroll({ base, teamRevision, memberRevision, editableMembers, onLink, onOpenHistory }) {
+export default function TeamPayroll({ base, teamRevision, memberRevision, editableMembers, onLink, onOpenHistory,
+  branches = [], managesTeam = false, onManageMember, payoutRevision }) {
   const endpoint = '/api' + base + '/staff-payroll'
+  const [branchFilter, setBranchFilter] = useState('')
+  const selectedBranch = branches.some(({ id, status }) => id === branchFilter && status === 'active') ? branchFilter : ''
+  const reportEndpoint = selectedBranch ? endpoint + '?' + new URLSearchParams({ branch: selectedBranch }) : endpoint
+  const title = managesTeam ? 'Зарплата команды' : 'Зарплата управляющих'
   const [report, setReport] = useState(null)
   const [readRevision, setReadRevision] = useState(0)
   const [reloadRevision, setReloadRevision] = useState(0)
@@ -168,25 +178,27 @@ export default function TeamPayroll({ base, teamRevision, memberRevision, editab
 
   useEffect(() => {
     const controller = new AbortController()
-    requestCrm(endpoint, { signal: controller.signal, cache: 'no-store' }).then((data) => {
+    requestCrm(reportEndpoint, { signal: controller.signal, cache: 'no-store' }).then((data) => {
       if (controller.signal.aborted) return
-      if (!Array.isArray(data.managers)) throw new Error('Не удалось загрузить зарплаты управляющих.')
+      if (!Array.isArray(data.managers)) throw new Error('Не удалось загрузить зарплаты.')
       setReport(data)
       setReadRevision((value) => value + 1)
       setLoadError('')
     }).catch((reason) => {
-      if (!controller.signal.aborted) setLoadError(reason.message || 'Не удалось загрузить зарплаты управляющих.')
+      if (!controller.signal.aborted) setLoadError(reason.message || 'Не удалось загрузить зарплаты.')
     })
     return () => controller.abort()
-  }, [endpoint, teamRevision, memberRevision, reloadRevision])
+  }, [reportEndpoint, teamRevision, memberRevision, reloadRevision, payoutRevision])
 
   useEffect(() => {
     function refreshVisible() {
       if (document.visibilityState === 'visible') setReloadRevision((value) => value + 1)
     }
+    const timer = window.setInterval(refreshVisible, 60_000)
     window.addEventListener('focus', refreshVisible)
     document.addEventListener('visibilitychange', refreshVisible)
     return () => {
+      window.clearInterval(timer)
       window.removeEventListener('focus', refreshVisible)
       document.removeEventListener('visibilitychange', refreshVisible)
     }
@@ -197,8 +209,12 @@ export default function TeamPayroll({ base, teamRevision, memberRevision, editab
     const { expectedKopecks, amountKopecks, requestId } = attempt
     setResult('')
     try {
-      await requestCrm(endpoint, { method: 'POST', body: { memberId: manager.memberId, branchId, employeeId, expectedKopecks, amountKopecks, requestId } })
-      setReport((current) => current && ({ ...current, managers: current.managers.map((item) => item.memberId !== manager.memberId ? item : {
+      await requestCrm(endpoint, { method: 'POST', body: {
+        ...(managesTeam ? { employeeKey: manager.employeeKey } : { memberId: manager.memberId }),
+        branchId, employeeId, expectedKopecks, amountKopecks, requestId,
+      } })
+      const key = manager.employeeKey ?? manager.memberId
+      setReport((current) => current && ({ ...current, managers: current.managers.map((item) => (item.employeeKey ?? item.memberId) !== key ? item : {
         ...item, branches: item.branches.map((branch) => branch.branchId === branchId && branch.employeeId === employeeId &&
           branch.amountKopecks === expectedKopecks && branch.paidKopecks === row.paidKopecks
           ? { ...branch, paidKopecks: branch.paidKopecks + amountKopecks, amountKopecks: branch.amountKopecks - amountKopecks } : branch),
@@ -209,20 +225,30 @@ export default function TeamPayroll({ base, teamRevision, memberRevision, editab
     }
   }
 
-  return <section className="tc-panel tc-team-payroll" aria-label="Зарплата управляющих">
-    <h2>Зарплата управляющих</h2>
+  return <section className="tc-panel tc-team-payroll" aria-label={title}>
+    <h2>{title}</h2>
+    {managesTeam && branches.length > 1 && <div className="tc-team-payroll-filter">
+      <TenantSelect label="Филиал" name="teamPayrollBranch" value={selectedBranch} onChange={(value) => {
+        setReport(null)
+        setLoadError('')
+        setBranchFilter(value)
+      }}>
+        <option value="">Все филиалы</option>
+        {branches.filter(({ status }) => status === 'active').map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </TenantSelect>
+    </div>}
     {result && <p className="tc-team-payroll-result" role="status">{result}</p>}
     {loadError && <div className="tc-team-payroll-load-error">
       <p className="tc-error" role="alert">{loadError}</p>
       <button className="tc-button" type="button" onClick={refresh}>Повторить загрузку зарплат</button>
     </div>}
     {!report && !loadError && <p className="tc-muted" role="status">Загружаем зарплаты…</p>}
-    {report?.managers.length === 0 && <p className="tc-muted">Действующих управляющих пока нет.</p>}
+    {report?.managers.length === 0 && <p className="tc-muted">{managesTeam ? 'В доступных филиалах пока нет сотрудников.' : 'Действующих управляющих пока нет.'}</p>}
     {report?.managers.length > 0 &&
       <ul className="tc-team-payroll-managers">
-        {report.managers.map((manager) => <ManagerPayroll key={manager.memberId} manager={manager}
-          canRecord={report.canRecord} canLink={editableMembers.has(manager.memberId)}
-          onLink={onLink} onOpenHistory={onOpenHistory} readRevision={readRevision}
+        {report.managers.map((manager) => <ManagerPayroll key={manager.employeeKey ?? manager.memberId} manager={manager}
+          canRecord={report.canRecord} canLink={Boolean(editableMembers?.has(manager.memberId))}
+          onLink={onLink} onOpenHistory={onOpenHistory} onManageMember={onManageMember} readRevision={readRevision}
           unavailable={Boolean(loadError)} onRecord={recordPayout} />)}
       </ul>}
   </section>

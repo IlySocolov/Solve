@@ -323,7 +323,7 @@ export default function ShiftPage({ enterprise, state, detailing = false, offlin
     <div className={`dash crm-shift${wash ? '' : ' crm-shift-service'}`}>
       <Hero
         eyebrow={wash ? dayLabel.format(now) : undefined}
-        title={detailing ? 'Главное' : wash ? 'Смена автомойки' : 'Главная'}
+        title={wash ? 'Смена автомойки' : 'Главная'}
         subtitle={!wash ? dayLabel.format(now) : undefined}
         actions={(
           <>

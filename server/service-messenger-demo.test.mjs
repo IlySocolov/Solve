@@ -55,10 +55,10 @@ test('workspace APIs expose demo threads only under the authenticated demo scope
   const workspace = createWorkspace(':memory:', { branchEnterprise: 'service' });
   t.after(() => workspace.close());
 
-  async function route(suffix = '', { body, demoDetailing = true, canUseMessenger = true, branchPlugins,
+  async function route(suffix = '', { body, method = body ? 'POST' : 'GET', demoDetailing = true, canUseMessenger = true, branchPlugins,
     messengerChannels, editScope = scope } = {}) {
     const request = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
-    request.method = body ? 'POST' : 'GET';
+    request.method = method;
     request.headers = { 'content-type': 'application/json' };
     let status;
     let result;
@@ -107,11 +107,12 @@ test('workspace APIs expose demo threads only under the authenticated demo scope
       assert.equal(key, 'messenger');
       if (!available) throw new RequestError(403, 'Плагин недоступен.', 'BRANCH_PLUGIN_UNAVAILABLE');
     },
-    requireNewOperation(key) {
+    requireEnabled(key) {
       assert.equal(key, 'messenger');
       if (!available) throw new RequestError(403, 'Плагин недоступен.', 'BRANCH_PLUGIN_UNAVAILABLE');
       if (disabled) throw new RequestError(403, 'Плагин выключен.', 'BRANCH_PLUGIN_DISABLED');
     },
+    requireNewOperation(key) { this.requireEnabled(key); },
   };
   const lockedInbox = (await route('', { branchPlugins })).result;
   assert.equal(lockedInbox.readOnly, true);
@@ -119,7 +120,12 @@ test('workspace APIs expose demo threads only under the authenticated demo scope
   assert.equal(lockedInbox.conversations[0].canSend, false);
   assert.deepEqual((await route('', { branchPlugins, editScope: secondScope })).result.conversations, []);
   assert.equal((await route(path, { branchPlugins, editScope: secondScope })).status, 404);
-  assert.equal((await route('/max-connection', { branchPlugins })).status, 200);
+  for (const method of ['GET', 'POST', 'DELETE']) {
+    const blockedConnection = await route('/max-connection', { branchPlugins, method, ...(method === 'POST' && { body: {} }) });
+    assert.equal(blockedConnection.status, 403);
+    assert.equal(blockedConnection.result.code, 'BRANCH_PLUGIN_DISABLED');
+  }
+  assert.equal((await route('/max-connection/pairing/00000000-0000-0000-0000-000000000000', { branchPlugins, method: 'DELETE' })).status, 200);
   available = false;
   assert.equal((await route('/max-connection', { branchPlugins })).status, 403);
   assert.equal((await route(path, { branchPlugins })).result.messages.at(-1).text, body.text);
@@ -131,6 +137,7 @@ test('workspace APIs expose demo threads only under the authenticated demo scope
   assert.equal(blocked.status, 403);
   assert.equal(blocked.result.code, 'BRANCH_PLUGIN_DISABLED');
   disabled = false;
+  assert.equal((await route('/max-connection', { branchPlugins })).status, 200);
   const activeInbox = (await route('', { branchPlugins })).result;
   assert.equal(activeInbox.readOnly, false);
   assert.ok(activeInbox.notificationUnread > 0);

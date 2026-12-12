@@ -10,6 +10,20 @@ const providers = {
     secret: 'secretKey', secretLabel: 'Секретный ключ', help: 'Укажите идентификатор магазина и ключ API из личного кабинета ЮKassa.' },
   alfa: { label: 'Альфа-Банк', account: 'username', accountLabel: 'Логин API магазина', accountMax: 64,
     secret: 'password', secretLabel: 'Пароль API магазина', help: 'Укажите логин и пароль API интернет-эквайринга с активированной СБП.' },
+  tochka: { label: 'Точка Банк', account: 'merchantId', accountLabel: 'Идентификатор торговой точки (merchantId)', accountMax: 12,
+    secret: 'accessToken', secretLabel: 'Токен API Точки', secretMax: 8192,
+    extra: [
+      { name: 'account', label: 'Расчётный счёт торговой точки', pattern: '[0-9]{20}', maxLength: 20, inputMode: 'numeric' },
+      { name: 'bic', label: 'БИК банка', pattern: '[0-9]{9}', maxLength: 9, inputMode: 'numeric' },
+    ],
+    help: 'Укажите реквизиты торговой точки СБП из Точки. Токену нужны права ReadSBPData и EditSBPData.' },
+  sber: { label: 'Сбер', account: 'username', accountLabel: 'Логин API интернет-эквайринга', accountMax: 30,
+    secret: 'password', secretLabel: 'Пароль API интернет-эквайринга', secretMax: 36,
+    help: 'Укажите логин и пароль платёжного шлюза Сбера с подключённой оплатой через СБП.' },
+  vtb: { label: 'ВТБ', account: 'clientId', accountLabel: 'Идентификатор API (client_id)', accountMax: 121,
+    secret: 'clientSecret', secretLabel: 'Секрет API (client_secret)', secretMax: 512,
+    extra: [{ name: 'merchantId', label: 'Идентификатор ресурса (Merchant-Authorization)', maxLength: 128, optional: true }],
+    help: 'Укажите реквизиты API СБП ВТБ. Если ВТБ выдал несколько ресурсов, укажите идентификатор нужного.' },
 }
 
 export default function DynamicSbpSettings({ connection, onChanged }) {
@@ -50,7 +64,9 @@ export default function DynamicSbpSettings({ connection, onChanged }) {
     event.preventDefault()
     if (!fields || locked) return
     const form = new FormData(event.currentTarget)
-    void update('', 'PATCH', { provider, [fields.account]: form.get(fields.account), [fields.secret]: form.get(fields.secret),
+    const extra = Object.fromEntries((fields.extra ?? []).map(({ name }) => [name, form.get(name).trim()]))
+    void update('', 'PATCH', { provider, [fields.account]: form.get(fields.account).trim(), [fields.secret]: form.get(fields.secret),
+      ...extra,
       sellerInn: form.get('sellerInn') }, 'Подключение сохранено.')
   }
 
@@ -80,8 +96,14 @@ export default function DynamicSbpSettings({ connection, onChanged }) {
       <label className="branch-plugin-field">
         {fields.secretLabel}
         <input key={provider} ref={password} name={fields.secret} type="password" autoComplete="new-password"
-          required maxLength={255} disabled={locked} />
+          required maxLength={fields.secretMax ?? 255} disabled={locked} />
       </label>
+      {(fields.extra ?? []).map(({ name, label, pattern, maxLength, inputMode, optional }) => <label key={name} className="branch-plugin-field">
+        {label}
+        <input key={`${provider}:${connection?.[name] ?? ''}`} name={name}
+          defaultValue={editingConnection ? connection?.[name] ?? '' : ''} autoComplete="off"
+          pattern={pattern} maxLength={maxLength} inputMode={inputMode} required={!optional} disabled={locked} />
+      </label>)}
       <label className="branch-plugin-field">
         ИНН продавца
         <input key={connection?.sellerInn} name="sellerInn" defaultValue={connection?.sellerInn ?? ''}

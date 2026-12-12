@@ -173,6 +173,38 @@ test('Avito Messenger uses only approved chat image renditions and V3 counterpar
   assert.equal(outgoingChat.deliveryUpdatedAt, undefined);
 });
 
+test('Avito Messenger renders signed extensionless CDN photos and rejects unexpected addresses', async () => {
+  const imagePath = `/image/1/1.${'A_b-'.repeat(18)}Aw.${'B'.repeat(43)}`;
+  const thumbnail = `https://10.img.avito.st${imagePath}?quality=thumbnail`;
+  const previewUrl = `https://10.img.avito.st${imagePath}?quality=preview`;
+  const streamUrl = `https://90.img.avito.st${imagePath}`;
+  const invalid = {
+    '2000x1500': `https://10.img.avito.st.example.test${imagePath}`,
+    '2100x1500': `https://edge.img.avito.st${imagePath}`,
+    '2200x1500': `https://90.img.avito.st:8443${imagePath}`,
+    '2300x1500': `https://user@10.img.avito.st${imagePath}`,
+    '2400x1500': `http://90.img.avito.st${imagePath}`,
+    '2500x1500': `https://90.img.avito.st${imagePath}#fragment`,
+    '2600x1500': `https://10.img.avito.st${imagePath}.svg`,
+    '2700x1500': `https://90.img.avito.st${imagePath.replace('/image/1/', '/user/1/')}`,
+    '2800x1500': `https://90.img.avito.st${imagePath.replace('A_b-', '%2F')}`,
+  };
+  const photo = { id: 'cdn-photo', created: 1_767_225_600, direction: 'in', type: 'image', content: { image: {
+    sizes: { '140x105': thumbnail, '640x480': previewUrl, '1280x960': streamUrl, ...invalid },
+  } } };
+  const unsafeOnly = { ...photo, id: 'unsafe-photo', content: { image: { sizes: invalid } } };
+  const provider = createAvitoProvider({ ...options, fetchImpl: async (url) => Response.json(url.pathname.includes('/messages/')
+    ? [photo, unsafeOnly] : { chats: [{ id: 'cdn-chat', last_message: photo }] }) });
+
+  const { messages: [image, unsafe] } = await provider.getMessages(tokenReply.access_token, '999', 'cdn-chat');
+  assert.deepEqual(image.attachment, { kind: 'photo', name: 'Фотография', type: 'image/webp', size: 0, previewUrl, streamUrl });
+  assert.equal(image.text, '');
+  assert.equal(unsafe.attachment, undefined);
+  assert.equal(unsafe.text, 'Фотография');
+  const { chats: [chat] } = await provider.listChats(tokenReply.access_token, '999');
+  assert.deepEqual(chat.latestIncoming.attachment, { kind: 'photo', name: 'Фотография', previewUrl: thumbnail });
+});
+
 test('Avito rejects an off-platform link and avoids attributing group profiles', async () => {
   const peer = { id: 123, name: 'Профиль', public_user_profile: { url: 'https://avito.ru.example.test/user/x/profile' } };
   const other = { id: 321, name: 'Другой', public_user_profile: { url: 'https://avito.ru/user/x/profile' } };

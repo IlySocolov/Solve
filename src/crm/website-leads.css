@@ -30,11 +30,9 @@
 .crm-website-leads .branch-plugin-field > select:open { border-color: var(--accent); }
 .crm-panel.crm-website-leads-card { position: relative; }
 .crm-website-leads-card header { width: 100%; }
-.crm-app[data-enterprise='service'] .crm-website-leads-card header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) min(42%, 7rem);
-  align-items: baseline;
-}
+.crm-website-leads-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-inline-size: 0; }
+.crm-website-leads-title h2 { min-inline-size: 0; }
+.crm-website-leads-card .crm-website-leads-title > .dashboard-status-control { position: relative; z-index: 1; }
 .crm-website-leads-card h2,
 .crm-website-leads-card p { overflow-wrap: anywhere; }
 .crm-website-leads-card[aria-current] { outline: 1px solid var(--accent); }
@@ -64,18 +62,14 @@
   outline: 2px solid var(--crm-focus-ring, var(--accent));
   outline-offset: -2px;
 }
-.crm-website-leads-card > :is(.crm-website-leads-actions, .crm-website-leads-close) { position: relative; z-index: 1; }
 .crm-website-leads-detail,
 .crm-website-leads-detail-form { display: grid; min-inline-size: 0; gap: 12px; }
 .crm-website-leads-detail { padding: clamp(14px, 3vw, 24px); }
 .crm-website-leads-detail :is(h2, h3, p, dl, dd) { margin: 0; }
 .crm-website-leads-detail .crm-panel-heading { flex-wrap: nowrap; gap: 12px; }
 .crm-website-leads-detail .crm-panel-heading .btn { flex: none; inline-size: 44px; min-block-size: 44px; }
-.crm-website-leads-detail .crm-website-leads-actions .btn { min-block-size: 44px; }
-.crm-website-leads-detail-summary,
 .crm-website-leads-retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.crm-website-leads-detail-summary { color: var(--muted); }
-.crm-website-leads-detail-summary > p { min-inline-size: 0; overflow-wrap: anywhere; }
+.crm-website-leads-detail-summary { color: var(--muted); overflow-wrap: anywhere; }
 .crm-website-leads-detail-form { padding-block-start: 10px; border-block-start: 1px solid var(--line); }
 .crm-website-leads-detail-fields { display: grid; gap: 8px; }
 .crm-website-leads-detail-fields > div {
@@ -89,17 +83,10 @@
 }
 .crm-website-leads-detail-fields dt { color: var(--muted); font-size: .85em; }
 .crm-website-leads-detail-fields dd { white-space: pre-wrap; }
-.crm-website-leads-stage { border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; font-size: .85em; }
-.crm-app[data-enterprise='service'] .crm-website-leads-stage { justify-self: start; }
-.crm-website-leads-stage[data-status='new'] { color: var(--accent); }
-.crm-website-leads-stage[data-status='closed'] { color: var(--muted); }
 .crm-website-leads-message { white-space: pre-line; }
 .crm-website-leads-feedback { color: var(--muted); }
 .crm-website-leads-feedback[role='alert'] { color: var(--danger, #bd332e); }
-.crm-website-leads-actions,
-.crm-website-leads-filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.crm-website-leads-filters { justify-self: start; }
-.crm-website-leads-close { display: grid; inline-size: min(100%, 35rem); gap: 10px; }
+.crm-website-leads-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .crm-website-leads-confirm { display: grid; gap: 8px; }
 .crm-website-leads-connection header { width: 100%; }
 .crm-website-leads-connection h3 { overflow-wrap: anywhere; }

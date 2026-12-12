@@ -647,7 +647,19 @@ test('company invitations preserve the selected role, branch scope and who suppl
   assert.equal(receptionistLogin.data.user.name, receptionistForm.name);
   const reception = asMember(receptionistLogin);
   assert.deepEqual((await reception(sessionPath)).data.branches.map(({ id }) => id), [detailing.id]);
-  await reception(branchApi(detailing) + '/state');
+  const { data: receptionState } = await reception(branchApi(detailing) + '/state');
+  assert.ok(Array.isArray(receptionState.orders));
+  assert.equal(receptionState.inventory, undefined);
+  assert.equal(receptionState.branchPlugins, undefined);
+  assert.deepEqual(receptionState.expenses, []);
+  assert.deepEqual(receptionState.employees, []);
+  for (const path of ['/dashboard', '/dashboard/stream', '/messengers', '/messengers/tagged',
+    '/telephony/exolve/calls', '/website-leads', '/inventory/products', '/staff-motivation', '/employees/worker/documents',
+    '/expenses', '/finance', '/plugins', '/branch-plugins', '/workplaces']) {
+    await reception(branchApi(detailing) + path, { status: 403 });
+  }
+  await reception(branchApi(detailing) + '/orders/example/stock-issue', { method: 'PATCH', body: {}, status: 403 });
+  await reception(branchApi(detailing) + '/orders/example/payments', { method: 'POST', body: {}, status: 403 });
   await reception(branchApi(first.service) + '/state', { status: 404 });
   const memberPath = companyApi + '/members/' + receptionistLogin.data.user.id;
   await first.owner(memberPath, { method: 'PATCH', status: 400, body: { branchIds: [wash.id] } });
@@ -668,9 +680,16 @@ test('company invitations preserve the selected role, branch scope and who suppl
   const { data: administratorAccess } = await administrator(sessionPath);
   assert.equal(administratorAccess.role, 'administrator');
   assert.deepEqual(administratorAccess.branches.map(({ id }) => id), [wash.id]);
-  const { data: washState } = await administrator(branchApi(wash) + '/state?enterprise=wash');
-  assert.deepEqual(washState.expenses, []);
-  assert.equal(washState.washCheckoutSettings?.payment, undefined);
+  const washBase = branchApi(wash);
+  await administrator(washBase + '/expenses', { method: 'POST',
+    body: { enterprise: 'wash', name: 'Расход администратора', amount: 125 }, status: 201 });
+  const { data: washState } = await administrator(washBase + '/state?enterprise=wash');
+  assert.equal(washState.expenses[0].amount, 125);
+  assert.ok(washState.washCheckoutSettings.payment);
+  assert.deepEqual(washState.employeePayouts, []);
+  assert.deepEqual(washState.employeeMotivationAccruals, []);
+  assert.deepEqual(washState.payrollTotalsByDay, []);
+  assert.equal(washState.employeePayrollBalances, undefined);
   await administrator(branchApi(detailing) + '/state?enterprise=service', { status: 404 });
   await administrator(branchApi(first.service) + '/state?enterprise=service', { status: 404 });
   const { data: booking } = await administrator(branchApi(wash) + '/orders', {
@@ -680,13 +699,14 @@ test('company invitations preserve the selected role, branch scope and who suppl
     },
   });
   assert.equal(booking.status, 'scheduled');
-  await administrator(branchApi(wash) + '/orders/' + booking.id + '/payments', {
-    method: 'POST', body: { enterprise: 'wash', method: 'cash', amount: 500 }, status: 403,
-  });
-  await administrator(branchApi(wash) + '/orders/' + booking.id + '/payments/missing', {
-    method: 'PATCH', body: { enterprise: 'wash', void: true }, status: 403,
-  });
-  await administrator(branchApi(wash) + '/catalog/wash-checkout-qr', { status: 403 });
+  await administrator(washBase + '/workplaces');
+  await administrator(washBase + '/workplaces', { method: 'PUT', body: {}, status: 403 });
+  await administrator(washBase + '/inventory/warehouses', { method: 'POST', body: {}, status: 403 });
+  await administrator(washBase + '/catalog/wash-checkout-settings', { method: 'PATCH', body: {}, status: 403 });
+  await administrator(washBase + '/plugins');
+  await administrator(washBase + '/plugins/sbp', { method: 'PATCH', body: { enabled: true }, status: 403 });
+  await administrator(washBase + '/employee-payouts/settle', { method: 'POST', body: {}, status: 403 });
+  await administrator(washBase + '/staff-motivation', { method: 'PATCH', body: {}, status: 403 });
   await administrator(branchApi(wash) + '/staff-access/another-employee', { status: 403 });
   await administrator(branchApi(wash) + '/catalog/employees', {
     method: 'POST', body: { enterprise: 'wash', name: 'Запрещённое изменение настроек' }, status: 403,

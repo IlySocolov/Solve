@@ -87,7 +87,9 @@ export function maxAttachmentMetadata(message) {
   const media = messageMedia(message);
   if (!media) return undefined;
   const kind = media._type === 'PHOTO' ? 'photo' : media._type === 'VIDEO' ? 'video' : undefined;
-  const previewUrl = maxMediaPreviewUrl(kind === 'photo' ? media.baseUrl ?? media.url : media.thumbnail, kind);
+  const previewUrl = kind === 'photo'
+    ? maxMediaPreviewUrl(media.baseUrl, kind) ?? maxMediaPreviewUrl(media.url, kind)
+    : maxMediaPreviewUrl(media.thumbnail, kind);
   const streamUrl = kind === 'video' ? maxVideoStream(media) : undefined;
   const size = Number(media.size || 0);
   return {

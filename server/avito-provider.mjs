@@ -112,7 +112,13 @@ export function avitoNotificationText(value) {
 function avitoImageUrl(value) {
   if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('https://') || /[\s\\]/u.test(value)) return null;
   const url = URL.parse(value);
-  if (!url || url.origin !== 'https://img.k.avito.ru' || url.username || url.password || url.hash) return null;
+  if (!url || url.username || url.password || url.hash) return null;
+  if (/^https:\/\/\d{2}\.img\.avito\.st$/u.test(url.origin)) {
+    // Current Messenger renditions can be extensionless, signed WebP images on Avito's numbered CDN.
+    return /^\/image\/1\/1\.[A-Za-z0-9_-]{1,180}\.[A-Za-z0-9_-]{43}$/u.test(url.pathname)
+      ? { url: url.href, type: 'image/webp' } : null;
+  }
+  if (url.origin !== 'https://img.k.avito.ru') return null;
   const path = /^\/chat\/[1-9]\d{0,3}x[1-9]\d{0,3}\/[a-z\d][a-z\d_.-]{0,239}\.(jpe?g|png|webp|gif)$/i.exec(url.pathname);
   return path ? { url: url.href, type: avitoImageTypes[path[1].toLowerCase()] } : null;
 }

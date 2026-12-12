@@ -242,7 +242,8 @@ export function createServiceMessenger(db) {
         AND m.seq > coalesce(r.read_through, 0)
       LEFT JOIN service_messenger_broadcast_notices b ON b.message_seq = m.seq
       LEFT JOIN service_messenger_recipient_notices n ON n.message_seq = m.seq AND n.recipient_id = $userId
-      WHERE b.message_seq IS NOT NULL OR n.message_seq IS NOT NULL
+      WHERE (b.message_seq IS NOT NULL AND m.seq > c.read_through)
+        OR (b.message_seq IS NULL AND n.message_seq IS NOT NULL)
       GROUP BY c.id
     )
     SELECT n.id, n.unread, n.cursor, m.text, m.attachment

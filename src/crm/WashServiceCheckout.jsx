@@ -10,14 +10,15 @@ function EmployeeOptions({ employees, selected, unassignedLabel }) {
   return <>
     <option value="">{unassignedLabel}</option>
     {selected && !employees.some(employee => employee.id === selected) && <option value={selected}>Исполнитель отсутствует в списке</option>}
-    {employees.filter(employee => !employee.dismissed || employee.id === selected).map(employee =>
+    {employees.filter(employee => employee.id === selected || (!employee.dismissed && !employee.workforceAccount)).map(employee =>
       <option key={employee.id} value={employee.id}>{employee.name}</option>)}
   </>
 }
 
 export function WashServiceAssignments({ items, employees, onChange, disabled, missingAssignees, assignmentHint, unassignedLabel = 'Не назначен' }) {
   const [allEmployee, setAllEmployee] = useState('')
-  const validBulkEmployee = !missingAssignees || employees.some(employee => employee.id === allEmployee && !employee.dismissed && !employee.dismissedAt)
+  const validBulkEmployee = !allEmployee ? !missingAssignees : employees
+    .some(employee => employee.id === allEmployee && !employee.dismissed && !employee.dismissedAt && !employee.workforceAccount)
   const bulkDisabled = disabled || !items.length || !validBulkEmployee
   const pendingBulkAssignment = !bulkDisabled && allEmployee !== '' && items.some(item => item.employeeId !== allEmployee)
   return <div className="wash-service-checkout">

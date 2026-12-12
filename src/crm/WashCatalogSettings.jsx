@@ -32,14 +32,14 @@ function Editor({ title, label, onCancel, onSubmit, busy, children }) {
   return (
     <form className="wash-setup-editor" aria-labelledby={heading} onSubmit={(event) => {
       event.preventDefault()
-      onSubmit(new FormData(event.currentTarget))
+      onSubmit?.(new FormData(event.currentTarget))
     }}>
       <h3 id={heading}>{title}</h3>
-      <fieldset disabled={busy}>{children}</fieldset>
-      <div className="wash-setup-actions">
+      <fieldset disabled={busy || !onSubmit}>{children}</fieldset>
+      {onSubmit && <div className="wash-setup-actions">
         <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>Отмена</button>
         <button type="submit" className="btn solid" disabled={busy}>{label}</button>
-      </div>
+      </div>}
     </form>
   )
 }
@@ -129,7 +129,7 @@ function ServiceCatalog({ setup, save, busy, searchTarget }) {
   }
 
   const closeEditor = () => setEditor(null)
-  const drag = useWashCatalogDrag(setup, busy, (change) => save(change), (source) => showAction('move', source))
+  const drag = useWashCatalogDrag(setup, busy || !save, (change) => save?.(change), (source) => showAction('move', source))
 
   function showAction(mode, source) {
     setActionError('')
@@ -154,15 +154,15 @@ function ServiceCatalog({ setup, save, busy, searchTarget }) {
   function folderRow(folder, open, hasChildren) {
     const source = { kind: 'folder', id: folder.id, name: folder.name }
     return <div key={folder.id} className="wash-catalog-folder-row" {...drag.row('folder', folder.id)}>
-      <button type="button" className="btn ghost wash-catalog-grip" disabled={busy} {...drag.grip(source)}>
+      {save && <button type="button" className="btn ghost wash-catalog-grip" disabled={busy} {...drag.grip(source)}>
         <Icon name="grip" size={17} />
-      </button>
+      </button>}
       <ListButton name={folder.name} icon="folder" active={folder.id === selected && !term}
         expanded={hasChildren ? open : undefined} onClick={() => chooseFolder(folder.id, !folder.parentId)} />
-      <button type="button" className="btn ghost wash-catalog-icon-action" disabled={busy} aria-haspopup="dialog"
+      {save && <button type="button" className="btn ghost wash-catalog-icon-action" disabled={busy} aria-haspopup="dialog"
         aria-label={`Удалить папку «${folder.name}»`} onClick={() => showAction('delete', source)}>
         <Icon name="trash" size={17} />
-      </button>
+      </button>}
     </div>
   }
 
@@ -185,15 +185,15 @@ function ServiceCatalog({ setup, save, busy, searchTarget }) {
             </div>
           )
         })}
-        <div className="wash-setup-actions">
+        {save && <div className="wash-setup-actions">
           <AddButton onClick={() => setEditor({ kind: 'folder' })}>Папка</AddButton>
           <AddButton disabled={!rootFolders.length} onClick={() => setEditor({ kind: 'subfolder' })}>Подпапка</AddButton>
-        </div>
+        </div>}
       </nav>
       <section className="wash-setup-pane crm-panel" aria-label="Услуги каталога">
         <div className="wash-setup-heading">
           <h2>{term ? 'Результаты поиска' : current?.name || 'Все услуги'}</h2>
-          {!editor && <AddButton primary disabled={!rootFolders.length} onClick={() => setEditor({ kind: 'service' })}>Услуга</AddButton>}
+          {save && !editor && <AddButton primary disabled={!rootFolders.length} onClick={() => setEditor({ kind: 'service' })}>Услуга</AddButton>}
         </div>
         {editor && (editor.kind === 'folder' || editor.kind === 'subfolder'
           ? <FolderEditor key={editor.kind} folders={folders} nested={editor.kind === 'subfolder'}
@@ -211,11 +211,11 @@ function ServiceCatalog({ setup, save, busy, searchTarget }) {
             return (
             <li key={service.id} className="wash-setup-service" ref={service.id === exactService ? result : undefined}
               tabIndex={service.id === exactService ? -1 : undefined} {...drag.row('service', service.id)}>
-              <button type="button" className="btn ghost wash-catalog-grip" disabled={busy} {...drag.grip(source)}>
+              {save && <button type="button" className="btn ghost wash-catalog-grip" disabled={busy} {...drag.grip(source)}>
                 <Icon name="grip" size={17} />
-              </button>
+              </button>}
               <span><strong>{service.name}</strong><small>{[folderPath(folders, service.folderId) || 'Без папки', formatWashDuration(service.duration)].join(' · ')}</small></span>
-              <div className="wash-setup-actions">
+              {save && <div className="wash-setup-actions">
                 <button type="button" className="btn ghost" aria-pressed={service.repeatable} disabled={busy}
                   aria-label={`Повторять услугу «${service.name}»`} onClick={() => save({ action: 'service-repeat', id: service.id, repeatable: !service.repeatable })}>
                   {service.repeatable ? 'Повторяется' : 'Один раз'}
@@ -228,7 +228,7 @@ function ServiceCatalog({ setup, save, busy, searchTarget }) {
                   aria-label={`Удалить услугу «${service.name}»`} onClick={() => showAction('delete', source)}>
                   <Icon name="trash" size={17} />
                 </button>
-              </div>
+              </div>}
             </li>
           )})}</ul> : <p className="crm-empty">{term ? 'Услуги не найдены.' : 'Услуг пока нет.'}</p>}
         </>}
@@ -251,7 +251,7 @@ function RatesEditor({ setup, category, group, save, busy, back }) {
   }
   return (
     <Editor title={category.classOnly ? 'Тарифы класса «' + group.name + '»' : group.name + ' · ' + category.name}
-      label="Сохранить тарифы" busy={busy} onCancel={back} onSubmit={submit}>
+      label="Сохранить тарифы" busy={busy} onCancel={back} onSubmit={save ? submit : undefined}>
       {category.classOnly ? <p className="wash-setup-hint">Эти цены применяются к автомобилю без подкласса.</p>
         : <label>Название подкласса<input name="name" maxLength={60} required defaultValue={category.name} /></label>}
       {setup.services.length > 0 && <p className="wash-setup-hint">Услуга без тарифа недоступна для выбранной категории.</p>}
@@ -309,13 +309,13 @@ function VehicleClasses({ setup, save, busy, searchTarget }) {
       {!category && !editor && <>
         <div className="wash-setup-heading">
           <h2>{group ? group.name : 'Классы автомобилей'}</h2>
-          <AddButton primary onClick={() => setEditor({ kind: group ? 'subclass' : 'class' })}>{group ? 'Добавить подкласс' : 'Добавить класс'}</AddButton>
+          {save && <AddButton primary onClick={() => setEditor({ kind: group ? 'subclass' : 'class' })}>{group ? 'Добавить подкласс' : 'Добавить класс'}</AddButton>}
         </div>
         <ul className="wash-setup-records" aria-label={group ? 'Подклассы' : 'Классы автомобилей'}>
           {canSetClassRate && <li><ListButton name="Тарифы класса без подкласса" icon="layers" onClick={() => setSubclassId(classRateId)} /></li>}
           {records.map(({ id, name }) => <li key={id} className="wash-catalog-class-row">
             <ListButton name={name} icon="layers" onClick={() => group ? setSubclassId(id) : setClassId(id)} />
-            <div className="wash-setup-actions">
+            {save && <div className="wash-setup-actions">
               {!group && <button type="button" className="btn ghost wash-catalog-icon-action" disabled={busy}
                 aria-label={`Переименовать класс «${name}»`} title="Переименовать класс"
                 onClick={() => setEditor({ kind: 'rename', id, name })}>
@@ -328,7 +328,7 @@ function VehicleClasses({ setup, save, busy, searchTarget }) {
                 }}>
                 <Icon name="trash" size={17} />
               </button>
-            </div>
+            </div>}
           </li>)}
         </ul>
         {!records.length && <p className="crm-empty">{group ? 'В этом классе пока нет подклассов.' : 'Классов автомобилей пока нет.'}</p>}
@@ -367,10 +367,10 @@ export default function WashCatalogSettings({ section, state, onSave, searchTarg
 
   if (!setup) return <p className="crm-empty">Настройки каталога недоступны.</p>
   return (
-    <div className="wash-setup">
+    <div className="wash-setup" data-read-only={!onSave || undefined}>
       {error && <p className="wash-setup-error" role="alert">{error}</p>}
-      {section === 'services' ? <ServiceCatalog setup={setup} save={save} busy={busy} searchTarget={searchTarget} />
-        : <VehicleClasses setup={setup} save={save} busy={busy} searchTarget={searchTarget} />}
+      {section === 'services' ? <ServiceCatalog setup={setup} save={onSave ? save : undefined} busy={busy} searchTarget={searchTarget} />
+        : <VehicleClasses setup={setup} save={onSave ? save : undefined} busy={busy} searchTarget={searchTarget} />}
     </div>
   )
 }

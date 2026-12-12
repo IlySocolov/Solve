@@ -2,7 +2,7 @@ import { effectiveDetailingMotivation } from '../../shared/detailing-intake.mjs'
 
 export function eligibleDetailingEmployees(state) {
   const allowed = state.masterEmployeeIds ? new Set(state.masterEmployeeIds) : null
-  return state.employees.filter(({ id, dismissed }) => !dismissed && (!allowed || allowed.has(id)))
+  return state.employees.filter(({ id, dismissed, workforceAccount }) => !dismissed && !workforceAccount && (!allowed || allowed.has(id)))
 }
 
 export function detailingPerformer(state, employeeId, canViewFinancials) {

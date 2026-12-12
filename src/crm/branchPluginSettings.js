@@ -7,6 +7,7 @@ const details = {
   telephony: { icon: 'phone', description: 'Входящие звонки и история вызовов.', settings: 'settings-telephony' },
   messenger: { icon: 'mail', description: 'Диалоги с клиентами и история сообщений.', settings: 'settings-messengers' },
   website_leads: { icon: 'globe', description: 'Приём заявок и история обращений.', settings: 'settings-website-leads' },
+  dashboard: { icon: 'dashboard', description: 'Статусы обращений и общая доска по источникам.' },
 }
 const pagePrefix = 'settings-plugin-'
 

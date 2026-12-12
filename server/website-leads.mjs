@@ -326,10 +326,11 @@ export function createWebsiteLeads(db, { onChange, clock = Date.now } = {}) {
   const writeLead = db.prepare(`UPDATE website_leads SET status = ?, close_reason = ?, updated_at = ?, updated_by = ?, version = version + 1
     WHERE tenant_id = ? AND branch_id = ? AND id = ? AND version = ?`);
   const listNotices = db.prepare(`SELECT l.id, l.source_name AS sourceName, l.test, l.created_at AS createdAt,
-    CASE WHEN b.lead_id IS NULL THEN l.notice_read_at ELSE r.read_at END AS readAt
+    CASE WHEN b.lead_id IS NULL THEN l.notice_read_at ELSE (
+      SELECT MIN(r.read_at) FROM website_lead_notice_reads r WHERE r.lead_id = b.lead_id
+    ) END AS readAt
     FROM website_leads l
     LEFT JOIN website_lead_broadcast_notices b ON b.lead_id = l.id
-    LEFT JOIN website_lead_notice_reads r ON r.lead_id = b.lead_id AND r.user_id = $userId
     WHERE l.tenant_id = $tenantId AND l.branch_id = $branchId AND (b.lead_id IS NOT NULL OR l.recipient_id = $userId)
     ORDER BY l.created_at DESC, l.id DESC LIMIT 100`);
   const markRead = db.prepare(`INSERT OR IGNORE INTO website_lead_notice_reads (lead_id, user_id, read_at)

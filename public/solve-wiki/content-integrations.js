@@ -369,7 +369,7 @@ const russian = [
         title: 'Уведомление о новой заявке',
         paragraphs: [
           'Когда сайт подключён, новая заявка появляется в колокольчике с заголовком «Новая заявка с сайта». В открытом Solve также появляется компактное уведомление. Нажмите на него, чтобы открыть обращение.',
-          'Непрочитанные заявки подсвечивают «Маркетинг» и пункт «Заявки с сайта». Счётчик уменьшается после открытия заявки. Если закрыть всплывающее уведомление, заявка останется непрочитанной.',
+          'Непрочитанные заявки подсвечивают «Маркетинг» и пункт «Заявки с сайта». Когда один сотрудник открывает заявку, счётчик обновляется у всех сотрудников с доступом к заявкам этого филиала. Если закрыть всплывающее уведомление, заявка останется непрочитанной.',
           'После выключения плагина уведомления по новым заявкам не приходят. Чтобы открыть прежние обращения, зайдите в «Настройки» → «Плагины» → «Заявки с сайта» и нажмите «Открыть историю», если у вас есть доступ.',
         ],
         images: [
@@ -811,7 +811,7 @@ const english = [
         title: 'New website lead notifications',
         paragraphs: [
           'When the website is connected, new submissions appear in the notification bell under New website lead («Новая заявка с сайта»). Solve also displays a compact alert while the workspace is open. Select the alert to open the lead.',
-          'Unread leads highlight Marketing («Маркетинг») and Website leads («Заявки с сайта»). Opening a lead reduces the count. Dismissing its pop-up leaves it unread.',
+          'Unread leads highlight Marketing («Маркетинг») and Website leads («Заявки с сайта»). Opening a lead updates the count for everyone with access to the branch’s website leads. Dismissing its pop-up leaves it unread.',
           'Disabling the plugin stops notifications for new leads. To review previous leads, open Settings («Настройки») → Plugins («Плагины») → Website leads («Заявки с сайта») and select Open history («Открыть историю») if you have access.',
         ],
         images: [

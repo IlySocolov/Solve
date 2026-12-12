@@ -69,6 +69,16 @@ export function useServiceTelephony(scope, onMissedCall, { mayNotify = true } = 
   const savedMarks = useMemo(() => readMarks(markKey), [markKey])
   const marks = changedMarks?.key === markKey ? changedMarks.entries : savedMarks
   const live = scope && latest?.scope === scope ? latest : null
+  const liveCalls = live?.calls ?? emptyCalls
+  const savedCallbacks = scope && callbackMarks?.scope === scope ? callbackMarks.entries : emptyMarks
+  const resolvedMissedKey = useMemo(() => {
+    const ids = new Set(Object.keys(savedCallbacks))
+    for (const call of liveCalls) {
+      if (call.direction === 'incoming' && call.status === 'missed' && call.calledBackAt) ids.add(call.id)
+    }
+    return JSON.stringify([...ids].sort())
+  }, [liveCalls, savedCallbacks])
+  const resolvedMissedIds = useMemo(() => new Set(JSON.parse(resolvedMissedKey)), [resolvedMissedKey])
   const today = live?.day ?? moscowDay.format(new Date())
   const day = selectedDay && selectedDay.scope === scope ? selectedDay.day : today
   const configured = Boolean(live?.configured)
@@ -195,7 +205,7 @@ export function useServiceTelephony(scope, onMissedCall, { mayNotify = true } = 
   }
 
   function calledBackAt(call) {
-    return call.calledBackAt ?? (callbackMarks?.scope === scope ? callbackMarks.entries[call.id] : null) ?? null
+    return call.calledBackAt ?? savedCallbacks[call.id] ?? null
   }
 
   async function markCalledBack(call) {
@@ -227,7 +237,7 @@ export function useServiceTelephony(scope, onMissedCall, { mayNotify = true } = 
   const testHistory = demo && demoHistory?.scope === scope ? demoHistory.calls : emptyCalls
   const callsOnDay = (value) => testHistory.filter((call) => moscowDay.format(new Date(call.createdAt)) === value)
   const calls = [...callsOnDay(day), ...(shown?.calls ?? emptyCalls)].map(decorate)
-  const latestCalls = [...callsOnDay(today), ...(live?.calls ?? emptyCalls)]
+  const latestCalls = [...callsOnDay(today), ...liveCalls]
   const missedToday = new Map()
   if (liveEventsEnabled && liveMissed?.scope === scope) {
     for (const call of liveMissed.calls) {
@@ -286,7 +296,7 @@ export function useServiceTelephony(scope, onMissedCall, { mayNotify = true } = 
 
   return {
     calls, activeCall, day, refresh, configured, demo, exolveConfigured, startDemoCall, actOnDemoCall,
-    unreadMissed, outboundProviders: live?.outboundProviders ?? emptyProviders, markCalledBack,
+    unreadMissed, resolvedMissedIds, outboundProviders: live?.outboundProviders ?? emptyProviders, markCalledBack,
     demoInProgress: activeCall?.source === 'demo' && !activeCall.endedAt,
     syncError: shown?.syncError || live?.syncError,
     loading: Boolean(scope && (!live || (hasJournal && !shown))),

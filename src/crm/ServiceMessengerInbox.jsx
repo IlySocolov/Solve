@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import CrmLoading from '../components/CrmLoading.jsx'
 import Icon from '../components/Icon.jsx'
+import { DashboardStatusBadge, DashboardStatusControl } from './DashboardStatusControl.jsx'
 import { api, crmApiPath, crmBranchPath, moscowDate, requestCrm, shortDate } from './data.js'
 import { isMessengerAccessDenied, messengerAccessMessage } from './useServiceMessenger.js'
 import { washPhoneMatcher as matchPhoneQuery } from './orderPhone.js'
@@ -312,7 +313,7 @@ function scrollToEnd(element) {
   if (element) element.scrollTop = element.scrollHeight
 }
 
-function MessengerThread({ conversation, accountName, selection, draft, refresh, onHistory, onAvitoPreview, onTags, onBack, onEdit, onSend, onAccessDenied, readOnly }) {
+function MessengerThread({ conversation, accountName, selection, draft, refresh, onHistory, onAvitoPreview, onTags, onBack, onEdit, onSend, onAccessDenied, readOnly, dashboard }) {
   const { id, name, provider, phone, profileUrl, callUrl, tags, updatedAt, unread, deliveryUpdatedAt,
     lastMessageDeliveryStatus, mediaRevision, notificationUnread = 0 } = conversation
   const path = conversationPath + encodeURIComponent(id)
@@ -453,6 +454,11 @@ function MessengerThread({ conversation, accountName, selection, draft, refresh,
           <h2>{name}</h2>
           <ThreadTags path={path} tags={tags} readOnly={readOnly} refresh={refresh}
             onChange={(saved) => onTags(id, saved)} onAccessDenied={onAccessDenied} />
+          {dashboard && Object.hasOwn(providers, provider) && <DashboardStatusControl dashboard={dashboard} item={{
+            source: 'messenger', itemId: id, provider, title: name?.trim() || 'Переписка',
+            detail: [accountName, formatStoredPhone(phone ?? thread?.phone)].filter(Boolean).join(' · '),
+            sourceCreatedAt: conversation.lastMessageAt ?? updatedAt,
+          }} />}
         </div>
         {accountName && <span className="crm-messenger-account-label" title={accountName}>{accountName}</span>}
         <ContactActions name={name} provider={provider} phone={phone ?? thread?.phone}
@@ -498,7 +504,8 @@ function MessengerThread({ conversation, accountName, selection, draft, refresh,
 }
 
 export default function ServiceMessengerInbox({ conversations, connections = [], channelOffsets, accountOffsets, unread, error, refresh,
-  onAccessDenied, readOnly = false, openConversation, showConnectionPrompt, onOpenSettings, updating = false }) {
+  onAccessDenied, readOnly = false, openConversation, showConnectionPrompt, onOpenSettings, updating = false, dashboard,
+  showDemoConversations = false }) {
   const [selection, setSelection] = useState(null)
   const [channel, setChannel] = useState(null)
   const [accountFilter, setAccountFilter] = useState('')
@@ -517,8 +524,11 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
   const search = useRef(null)
   const list = useRef(null)
   const today = moscowDate()
-  const liveConnections = connections.filter(({ demo }) => demo !== true)
-  const liveConversations = conversations.filter(({ demo }) => demo !== true)
+  const dashboardItems = dashboard?.items
+  const dashboardStatuses = useMemo(() => new Map(dashboardItems
+    ?.filter(({ source }) => source === 'messenger').map(({ itemId, status }) => [itemId, status])), [dashboardItems])
+  const liveConnections = showDemoConversations ? connections : connections.filter(({ demo }) => demo !== true)
+  const liveConversations = showDemoConversations ? conversations : conversations.filter(({ demo }) => demo !== true)
   const liveUnread = liveConversations.length === conversations.length && liveConnections.length === connections.length ? unread : undefined
   const activeChannel = liveConnections.some(({ provider }) => provider === channel) ? channel : null
   const accountsById = new Map(liveConnections.map(account => [account.id, account]))
@@ -686,7 +696,8 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
     const activeProviders = providerKey.split('|')
     const controller = new AbortController()
     function select(chat, cached) {
-      if (controller.signal.aborted || revoked.current || chat?.id !== noticeId || chat.demo === true || !activeProviders.includes(chat.provider)) return
+      if (controller.signal.aborted || revoked.current || chat?.id !== noticeId ||
+        (chat.demo === true && !showDemoConversations) || !activeProviders.includes(chat.provider)) return
       openedNotice.current = noticeNonce
       setChannel(null)
       setAccountFilter('')
@@ -704,7 +715,7 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
         })
     }
     return () => controller.abort()
-  }, [noticeId, noticeNonce, noticeChat, providerKey, searchChannels, scope, denyAccess])
+  }, [noticeId, noticeNonce, noticeChat, providerKey, searchChannels, scope, denyAccess, showDemoConversations])
 
   function updateTags(id, tags) {
     if (revoked.current || !Array.isArray(tags)) return
@@ -880,6 +891,10 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
             const preview = conversationPreview(conversation)
             const provider = providers[conversation.provider]
             const accountName = conversationAccount(conversation)
+            const tags = conversation.tags?.length > 0 && <span className="crm-messenger-conversation-tags" title={conversation.tags.join(', ')}>
+              {conversation.tags.slice(0, 3).map(tag => <span className="crm-messenger-tag" key={tag}><span>{tag}</span></span>)}
+              {conversation.tags.length > 3 && <span className="crm-messenger-tag">+{conversation.tags.length - 3}</span>}
+            </span>
             return <button key={conversation.id} type="button" className="crm-messenger-conversation"
               data-avito-sent={conversation.provider === 'avito' && conversation.lastMessageDeliveryStatus === 'sent' ? conversation.id : undefined}
               data-unread={conversation.unread > 0 || undefined} aria-current={conversation.id === selected?.id ? 'true' : undefined}
@@ -887,6 +902,8 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
               <span className="crm-messenger-conversation-name">
                 {provider && <img src={provider.icon} width="17" height="17" alt={provider.label} title={provider.label} />}
                 <strong title={conversation.name}>{conversation.name}</strong>
+                {dashboard && tags}
+                <DashboardStatusBadge status={dashboardStatuses.get(conversation.id)} className="crm-messenger-conversation-status" />
                 <ConversationTime value={conversation.lastMessageAt} today={today} />
               </span>
               {conversation.phone && <span className="crm-messenger-conversation-phone">{formatStoredPhone(conversation.phone)}</span>}
@@ -895,10 +912,7 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
                 <MessageDeliveryStatus status={conversation.lastMessageDeliveryStatus} />
                 <span>{preview}</span>
               </span>}
-              {conversation.tags?.length > 0 && <span className="crm-messenger-conversation-tags" title={conversation.tags.join(', ')}>
-                {conversation.tags.slice(0, 3).map(tag => <span className="crm-messenger-tag" key={tag}><span>{tag}</span></span>)}
-                {conversation.tags.length > 3 && <span className="crm-messenger-tag">+{conversation.tags.length - 3}</span>}
-              </span>}
+              {!dashboard && tags}
               {conversation.unread > 0 && <UnreadCount count={conversation.unread} />}
             </button>
           })}
@@ -916,7 +930,7 @@ export default function ServiceMessengerInbox({ conversations, connections = [],
       {selected ? <MessengerThread key={selected.id} conversation={selected} accountName={conversationAccount(selected)} selection={selection} draft={draft}
         refresh={refresh} onHistory={onHistory} onAvitoPreview={onAvitoPreview} onTags={updateTags}
         onBack={() => setSelection(null)} onEdit={changeDraft} onSend={send}
-        onAccessDenied={denyAccess} readOnly={readOnly} />
+        onAccessDenied={denyAccess} readOnly={readOnly} dashboard={dashboard} />
         : <div className="crm-messenger-empty"><p>Выберите переписку.</p></div>}
     </div> : !updating && !inboxErrors.length &&
       <div className="crm-panel crm-messenger-empty">

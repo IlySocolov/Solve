@@ -434,3 +434,9 @@
   }
   .crm-service-submenu[data-settings-menu] a svg { width: 14px; height: 14px; }
 }
+.crm-dashboard-return {
+  display: flex;
+  flex: none;
+  padding-block-start: 12px;
+  margin-block-end: 10px;
+}
